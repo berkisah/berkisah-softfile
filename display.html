@@ -1212,11 +1212,8 @@
           totalSessions: totalSessions !== null ? totalSessions : sessions.length,
           hasMore: sessions.length === parseInt(pageLimit, 10)
         };
-      } catch (_) {
-        const res = await fetch(`https://berkisah-five.vercel.app/api/display?limit=${pageLimit}&offset=${pageOffset}&sort=${encodeURIComponent(orderMode)}`);
-        const payload = await res.json();
-        if (!res.ok || !payload.success) throw new Error(payload.error || 'Gagal memuat display');
-        return payload;
+      } catch (err) {
+        throw new Error(err?.message || 'Gagal memuat display');
       }
     }
 
@@ -1232,9 +1229,10 @@
         if (Array.isArray(rows) && rows.length > 0) {
           return { success: true, data: mapDisplayRow(rows[0]) };
         }
-      } catch (_) {}
-      const res = await fetch(`https://berkisah-five.vercel.app/api/display?sessionId=${encodeURIComponent(sessionId)}`);
-      return res.json();
+        return { success: false, error: 'Sesi display tidak ditemukan' };
+      } catch (err) {
+        return { success: false, error: err?.message || 'Gagal memuat sesi display' };
+      }
     }
 
     async function loadMore() {

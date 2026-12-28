@@ -149,11 +149,8 @@
           stats: { totalEvents: events.length, totalSessions: (sessRows || []).length },
           events
         };
-      } catch (_) {
-        const res = await fetch('https://berkisah-five.vercel.app/api/events');
-        const payload = await res.json();
-        if (!res.ok || !payload.success) throw new Error(payload.error || 'Gagal memuat event');
-        return payload;
+      } catch (err) {
+        throw new Error(err?.message || 'Gagal memuat event');
       }
     }
 

@@ -1284,11 +1284,8 @@
           totalSessions: sessData.totalSessions !== null ? sessData.totalSessions : sessions.length,
           hasMore: sessions.length === parseInt(pageLimit, 10)
         };
-      } catch (_) {
-        const res = await fetch(`https://berkisah-five.vercel.app/api/event?id=${encodeURIComponent(targetEventId)}&limit=${pageLimit}&offset=${pageOffset}`);
-        const payload = await res.json();
-        if (!res.ok || !payload.success) throw new Error(payload.error || 'Gagal memuat data');
-        return payload;
+      } catch (err) {
+        throw new Error(err?.message || 'Gagal memuat data galeri event');
       }
     }
 
@@ -1301,9 +1298,10 @@
         if (Array.isArray(rows) && rows.length > 0) {
           return { success: true, data: mapSupabaseSession(rows[0]) };
         }
-      } catch (_) {}
-      const res = await fetch(`https://berkisah-five.vercel.app/api/session?id=${encodeURIComponent(sessionId)}`);
-      return res.json();
+        return { success: false, error: 'Sesi tidak ditemukan' };
+      } catch (err) {
+        return { success: false, error: err?.message || 'Gagal memuat sesi' };
+      }
     }
 
     async function loadMore() {
@@ -1821,16 +1819,9 @@
         cachedEventInfo = evInfo;
         cachedAllSessions = allRows.map(mapSupabaseSession);
         return { event: cachedEventInfo, sessions: cachedAllSessions };
-      } catch (_) {}
-
-      const res = await fetch(`https://berkisah-five.vercel.app/api/event?id=${encodeURIComponent(eventId)}&all=true`);
-      const payload = await res.json();
-      if (!res.ok || !payload.success) {
-        throw new Error(payload.error || 'Gagal memuat semua sesi');
+      } catch (err) {
+        throw new Error(err?.message || 'Gagal memuat semua sesi');
       }
-      cachedEventInfo = payload.event;
-      cachedAllSessions = payload.sessions || [];
-      return { event: cachedEventInfo, sessions: cachedAllSessions };
     }
 
     async function prepareZipOptions() {

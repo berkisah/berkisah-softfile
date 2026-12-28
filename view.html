@@ -1067,7 +1067,6 @@
                 return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//i.test(url);
             };
 
-            const DEFAULT_ADMIN_API_BASE = 'https://berkisah-five.vercel.app';
             const R2_PUBLIC_BASE = 'https://pub-4847a1358be248a8914f26b3cd796bc8.r2.dev';
             const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
             const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
@@ -1130,16 +1129,10 @@
                         }
                         return { status: 202, data: null };
                     }
-                } catch (_) {}
-
-                const r = await fetch(`${DEFAULT_ADMIN_API_BASE}/api/session?id=${encodeURIComponent(sessionId)}`, { cache: 'no-store' });
-                if (r.status === 200) {
-                    const payload = await r.json().catch(() => null);
-                    if (payload && payload.success && payload.data) {
-                        return { status: 200, data: payload.data };
-                    }
+                    return { status: sbRes.status, data: null };
+                } catch (_) {
+                    return { status: 503, data: null };
                 }
-                return { status: r.status, data: null };
             };
 
             const fetchWithTimeout = async (url, timeoutMs = 3200, extraHeaders = null) => {
@@ -1436,10 +1429,6 @@
                             payload = { event: { settings: r2Settings } };
                         }
                     } catch (_) {}
-                    if (!payload) {
-                        const response = await fetch(`${DEFAULT_ADMIN_API_BASE}/api/events?eventId=${encodeURIComponent(cleanEventId)}`);
-                        payload = response.ok ? await response.json() : null;
-                    }
                     if (requestId !== eventSettingsRequestId) return;
                     const raw = payload?.event?.settings || {};
                     const logoUrl = typeof raw.logoUrl === 'string' ? raw.logoUrl : '';
@@ -2071,7 +2060,7 @@
                         return;
                     }
                     if (source === 'booth-live' && !options.isFallbackRetry && sessionIdParam) {
-                        startVercelPolling();
+                        startCloudPolling();
                         return;
                     }
                     if (spinner) {
@@ -2101,10 +2090,10 @@
             };
 
             // ================= POLLING ROUTERS =================
-            let vercelPollingStarted = false;
-            const startVercelPolling = () => {
-                if (vercelPollingStarted || !sessionIdParam) return;
-                vercelPollingStarted = true;
+            let cloudPollingStarted = false;
+            const startCloudPolling = () => {
+                if (cloudPollingStarted || !sessionIdParam) return;
+                cloudPollingStarted = true;
 
                 const statusTitle = document.getElementById('upload-status-title');
                 const statusDetail = document.getElementById('upload-status-detail');
@@ -2213,7 +2202,7 @@
                         break;
                     }
                 }
-                startVercelPolling();
+                startCloudPolling();
             };
 
             // ================= LANDSCAPE BRANDED QR CARD (1800x1200) =================
@@ -2741,7 +2730,7 @@
                 if (liveBoothOrigin) {
                     tryLiveBoothThenFallback();
                 } else {
-                    startVercelPolling();
+                    startCloudPolling();
                 }
             } else if (imgUrlParam) {
                 const origsParam = urlParams.get('origs');

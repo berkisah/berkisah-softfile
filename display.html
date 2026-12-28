@@ -1254,6 +1254,13 @@
       loadMore();
     }
 
+    async function fetchDisplayFromR2Index() {
+      const res = await fetch(`https://pub-ba80797a08604808ac805729f15d0522.r2.dev/display-sessions/index.json?t=${Math.floor(Date.now() / 15000)}`, { cache: 'no-store' });
+      if (!res.ok) return [];
+      const arr = await res.json().catch(() => []);
+      return Array.isArray(arr) ? arr.map(mapDisplayRow).filter((s) => s.sessionId) : [];
+    }
+
     async function fetchDisplayPage(pageLimit, pageOffset, includeCount, orderMode) {
       const orderDir = orderMode === 'oldest' ? 'asc' : 'desc';
       try {
@@ -1273,7 +1280,19 @@
           hasMore: sessions.length === parseInt(pageLimit, 10)
         };
       } catch (err) {
-        throw new Error(err?.message || 'Gagal memuat display');
+        const allItems = await fetchDisplayFromR2Index();
+        const sorted = [...allItems].sort((a, b) =>
+          orderMode === 'oldest'
+            ? (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0)
+            : (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)
+        );
+        const slice = sorted.slice(pageOffset, pageOffset + pageLimit);
+        return {
+          success: true,
+          sessions: slice,
+          totalSessions: sorted.length,
+          hasMore: pageOffset + pageLimit < sorted.length
+        };
       }
     }
 
@@ -1289,10 +1308,10 @@
         if (Array.isArray(rows) && rows.length > 0) {
           return { success: true, data: mapDisplayRow(rows[0]) };
         }
-        return { success: false, error: 'Sesi display tidak ditemukan' };
-      } catch (err) {
-        return { success: false, error: err?.message || 'Gagal memuat sesi display' };
-      }
+      } catch (_) {}
+      const allItems = await fetchDisplayFromR2Index().catch(() => []);
+      const found = allItems.find((s) => s.sessionId === sessionId);
+      return found ? { success: true, data: found } : { success: false, error: 'Sesi display tidak ditemukan' };
     }
 
     async function loadMore() {

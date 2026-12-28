@@ -1000,40 +1000,6 @@
       margin-bottom: 20px;
       line-height: 1.5;
     }
-
-    .sort-filter-bar {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(100, 13, 13, 0.05);
-      border: 1px solid rgba(100, 13, 13, 0.12);
-      padding: 4px;
-      border-radius: 999px;
-      margin-top: 6px;
-    }
-
-    .sort-chip {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 7px 18px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .sort-chip:hover {
-      color: var(--primary);
-    }
-
-    .sort-chip.active {
-      background: var(--primary);
-      color: #ffffff;
-      box-shadow: 0 4px 12px rgba(100, 13, 13, 0.22);
-    }
   </style>
 </head>
 <body>
@@ -1047,10 +1013,6 @@
       <div class="hero-actions-hint" id="heroActionsHint">
         <span class="badge-tag">Template • Live Photo • GIF • Foto Original</span>
         <span class="session-count-text" id="sessionCountText">Memuat koleksi...</span>
-      </div>
-      <div class="sort-filter-bar" id="sortFilterBar" role="group" aria-label="Urutkan foto">
-        <button type="button" class="sort-chip active" data-sort="newest" onclick="setSortOrder('newest')">Terbaru</button>
-        <button type="button" class="sort-chip" data-sort="oldest" onclick="setSortOrder('oldest')">Terlama</button>
       </div>
     </div>
   </header>
@@ -1237,21 +1199,6 @@
       });
       if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
       return res;
-    }
-
-    function setSortOrder(nextOrder) {
-      if (nextOrder !== 'newest' && nextOrder !== 'oldest') return;
-      if (sortOrder === nextOrder) return;
-      sortOrder = nextOrder;
-      document.querySelectorAll('.sort-chip').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.sort === sortOrder);
-      });
-      fetchGeneration += 1;
-      offset = 0;
-      hasMore = true;
-      isLoading = false;
-      grid.innerHTML = '';
-      loadMore();
     }
 
     async function fetchDisplayFromR2Index() {

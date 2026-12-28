@@ -1,0 +1,2776 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#faf8f5">
+    <title>Berkisah Photobooth — Simpan Kisahmu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="./assets/qrcode-generator.js"></script>
+    <style>
+        :root {
+            --bg: #faf8f5;
+            --bg-soft: #f2ede6;
+            --surface: #ffffff;
+            --ink: #1e1817;
+            --ink-secondary: #625854;
+            --ink-muted: #938984;
+            --brand: #6e1117;
+            --brand-hover: #87171f;
+            --brand-soft: #fdf2f3;
+            --border: rgba(30, 24, 23, 0.08);
+            --border-strong: rgba(30, 24, 23, 0.14);
+            --success: #157f3c;
+            --radius-xl: 20px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --shadow: 0 2px 10px rgba(30, 24, 23, 0.04), 0 8px 24px rgba(30, 24, 23, 0.04);
+            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-serif: 'Playfair Display', Georgia, serif;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            -webkit-text-size-adjust: 100%;
+            overflow-x: hidden;
+            background: var(--bg);
+        }
+
+        body {
+            font-family: var(--font-sans);
+            color: var(--ink);
+            background: var(--bg);
+            min-height: 100vh;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        img, video {
+            display: block;
+            max-width: 100%;
+        }
+
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            border: none;
+            background: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* =========================================================
+           SIMPLE HEADER
+           ========================================================= */
+        .page-shell {
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px 16px calc(36px + env(safe-area-inset-bottom, 0px));
+        }
+
+        .simple-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 4px;
+            padding: 6px 2px 18px;
+        }
+
+        .brand-logo-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+        }
+
+        .brand-logo-img {
+            width: 170px;
+            max-width: 56vw;
+            height: auto;
+            display: block;
+            object-fit: contain;
+        }
+
+        .brand-tagline {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--ink-muted);
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* =========================================================
+           STATUS / LOADING CARD
+           ========================================================= */
+        .status-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 12px;
+            padding: 36px 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow);
+            margin-bottom: 16px;
+        }
+
+        .status-spinner {
+            width: 34px;
+            height: 34px;
+            border: 3px solid rgba(110, 17, 23, 0.14);
+            border-top-color: var(--brand);
+            border-radius: 50%;
+            animation: spin 0.85s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-title {
+            font-family: var(--font-serif);
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 2px;
+        }
+
+        .status-detail {
+            font-size: 0.84rem;
+            color: var(--ink-secondary);
+            max-width: 320px;
+        }
+
+        .skeleton {
+            background: linear-gradient(90deg, #f2ede6 25%, #faf8f5 50%, #f2ede6 75%);
+            background-size: 220% 100%;
+            animation: shimmer 1.35s ease-in-out infinite;
+            border-radius: var(--radius-md);
+        }
+
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* =========================================================
+           SECTIONS & MEDIA CARDS
+           ========================================================= */
+        .stack {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .section-block {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .section-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 2px 0;
+        }
+
+        .section-label {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .section-count {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+        }
+
+        .media-card {
+            background: var(--surface);
+            border-radius: var(--radius-xl);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .media-stage {
+            position: relative;
+            width: 100%;
+            background: var(--surface);
+            display: block;
+            padding: 0;
+            overflow: hidden;
+            cursor: pointer;
+            line-height: 0;
+        }
+
+        .media-stage.is-loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            aspect-ratio: 2 / 3;
+            min-height: 300px;
+            background: var(--bg-soft);
+            line-height: normal;
+        }
+
+        .media-stage img,
+        .media-stage video {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 0;
+        }
+
+        .stage-corner-actions {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 4;
+        }
+
+        .icon-circle-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(30, 24, 23, 0.08);
+            color: var(--ink);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(30, 24, 23, 0.08);
+            transition: background 0.18s ease, color 0.18s ease;
+        }
+
+        .icon-circle-btn:hover {
+            background: var(--ink);
+            color: #ffffff;
+        }
+
+        .icon-circle-btn svg {
+            width: 15px;
+            height: 15px;
+            stroke-width: 2.2;
+        }
+
+        .video-progress-track {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3px;
+            border-radius: 0;
+            background: rgba(30, 24, 23, 0.14);
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        .video-progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 0;
+            background: var(--brand);
+            transition: width 0.12s linear;
+        }
+
+        .pending-stage-box {
+            width: 100%;
+            height: 100%;
+            min-height: 240px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .pending-text {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--ink-secondary);
+        }
+
+        .card-footer {
+            padding: 14px 16px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border-top: 1px solid var(--border);
+        }
+
+        .card-head-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .card-title {
+            font-size: 0.94rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .card-meta {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            height: 42px;
+            padding: 0 18px;
+            border-radius: var(--radius-md);
+            font-size: 0.83rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.15s ease, background 0.18s ease, opacity 0.18s ease;
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.985);
+        }
+
+        .btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .btn svg {
+            width: 16px;
+            height: 16px;
+            stroke-width: 2.2;
+            flex-shrink: 0;
+        }
+
+        .btn-primary {
+            background: var(--brand);
+            color: #ffffff;
+            width: 100%;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--brand-hover);
+        }
+
+        .btn-dark {
+            background: var(--ink);
+            color: #ffffff;
+            width: 100%;
+        }
+
+        .btn-dark:hover:not(:disabled) {
+            background: #332a28;
+        }
+
+        .btn-soft {
+            background: var(--bg-soft);
+            color: var(--ink);
+            border: 1px solid var(--border);
+        }
+
+        .btn-soft:hover:not(:disabled) {
+            background: #e9e2d9;
+        }
+
+        /* =========================================================
+           GIF CARD
+           ========================================================= */
+        .gif-stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background: var(--bg-soft);
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .gif-stage img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* =========================================================
+           ORIGINALS GRID (CLEAN 2 COLUMNS)
+           ========================================================= */
+        .originals-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .orig-card {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .orig-thumb-wrap {
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background: var(--bg-soft);
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .orig-thumb-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .orig-card:hover .orig-thumb-wrap img {
+            transform: scale(1.03);
+        }
+
+        .orig-footer {
+            padding: 9px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            border-top: 1px solid var(--border);
+        }
+
+        .orig-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .orig-dl-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            height: 30px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: var(--brand-soft);
+            color: var(--brand);
+            font-size: 0.72rem;
+            font-weight: 700;
+            transition: background 0.16s ease, color 0.16s ease;
+        }
+
+        .orig-dl-btn:hover:not(:disabled) {
+            background: var(--brand);
+            color: #ffffff;
+        }
+
+        .orig-dl-btn svg {
+            width: 13px;
+            height: 13px;
+            stroke-width: 2.3;
+        }
+
+        /* =========================================================
+           COMPACT QR CARD
+           ========================================================= */
+        .qr-card {
+            display: none;
+            background: var(--surface);
+            border-radius: var(--radius-xl);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            padding: 18px;
+        }
+
+        .qr-card-inner {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 14px;
+        }
+
+        .qr-preview-frame {
+            width: 100%;
+            max-width: 420px;
+            aspect-ratio: 3 / 2;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border-strong);
+            background: #fffbf1;
+            box-shadow: 0 6px 20px rgba(30, 24, 23, 0.08);
+            cursor: pointer;
+        }
+
+        .qr-preview-frame img {
+            width: 100%;
+            height: auto;
+        }
+
+        .qr-title {
+            font-family: var(--font-serif);
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .qr-desc {
+            font-size: 0.8rem;
+            color: var(--ink-secondary);
+            max-width: 340px;
+        }
+
+        .qr-status {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--success);
+            min-height: 16px;
+        }
+
+        .qr-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            width: 100%;
+        }
+
+        /* =========================================================
+           HUBUNGI KAMI (SINGLE PAGE BOTTOM SECTION)
+           ========================================================= */
+        .contact-section {
+            margin-top: 26px;
+            padding-top: 22px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .contact-head {
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .contact-head h2 {
+            font-family: var(--font-serif);
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 3px;
+        }
+
+        .contact-head p {
+            font-size: 0.8rem;
+            color: var(--ink-secondary);
+        }
+
+        .contact-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .contact-link-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: var(--radius-lg);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 4px rgba(30, 24, 23, 0.03);
+            text-decoration: none;
+            color: var(--ink);
+            transition: border-color 0.18s ease, transform 0.18s ease;
+        }
+
+        .contact-link-card:hover {
+            border-color: var(--border-strong);
+            transform: translateY(-1px);
+        }
+
+        .contact-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .contact-icon-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .contact-icon-badge svg {
+            width: 18px;
+            height: 18px;
+            stroke-width: 2;
+        }
+
+        .contact-icon-badge.wa { background: #ecfdf3; color: #16a34a; }
+        .contact-icon-badge.ig { background: #fdf2f8; color: #db2777; }
+        .contact-icon-badge.tt { background: #f4f4f5; color: #18181b; }
+
+        .contact-name {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--ink);
+            line-height: 1.25;
+        }
+
+        .contact-handle {
+            font-size: 0.74rem;
+            color: var(--ink-muted);
+        }
+
+        .contact-arrow {
+            width: 16px;
+            height: 16px;
+            color: var(--ink-muted);
+            flex-shrink: 0;
+        }
+
+        .page-footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 0.72rem;
+            color: var(--ink-muted);
+        }
+
+        /* =========================================================
+           LIGHTBOX MODAL (PHOTO & LIVE VIDEO FULLSCREEN)
+           ========================================================= */
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(16, 13, 13, 0.94);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: none;
+            flex-direction: column;
+            opacity: 0;
+            transition: opacity 0.22s ease;
+            padding: env(safe-area-inset-top, 12px) 16px env(safe-area-inset-bottom, 16px);
+        }
+
+        .lightbox.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .lightbox-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 4px;
+            max-width: 760px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .lightbox-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .lightbox-close {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .lightbox-close svg {
+            width: 19px;
+            height: 19px;
+            stroke-width: 2.3;
+        }
+
+        .lightbox-stage {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 8px 0;
+        }
+
+        .lightbox-stage img,
+        .lightbox-stage video {
+            max-width: 100%;
+            max-height: 74vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 14px;
+            background: #0d0a0a;
+        }
+
+        .lightbox-footer {
+            width: 100%;
+            max-width: 380px;
+            margin: 12px auto 4px;
+        }
+    </style>
+</head>
+<body>
+    <main class="page-shell" id="top">
+        <!-- Simple Clean Centered Header -->
+        <header class="simple-header">
+            <a href="#top" class="brand-logo-link" style="display: none;">
+                <img src="./assets/logo_berkisah.png" alt="Berkisah Photobooth" class="brand-logo-img" id="brand-logo-img">
+            </a>
+            <span class="brand-tagline" id="brand-tagline">rangkai kisahmu, simpan selamanya</span>
+        </header>
+
+        <!-- Loading / Status Card -->
+        <div class="status-card" id="spinner">
+            <div class="status-spinner" id="status-spinner"></div>
+            <div>
+                <p class="status-title" id="upload-status-title">Menyiapkan Galeri...</p>
+                <p class="status-detail" id="upload-status-detail">Sedang mengambil foto dan animasi sesi Anda.</p>
+            </div>
+        </div>
+
+        <div class="stack">
+            <!-- CARD 1: DESAIN CETAK -->
+            <article class="media-card" id="sec-print" style="display: none;">
+                <div class="media-stage is-loading" id="print-stage">
+                    <div class="skeleton" id="main-skeleton" style="width: 100%; height: 100%; border-radius: 0;"></div>
+                    <div class="stage-corner-actions" id="print-top-bar" style="display: none;">
+                        <button type="button" class="icon-circle-btn" id="print-zoom-btn" aria-label="Perbesar Desain Cetak" title="Perbesar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <polyline points="9 21 3 21 3 15"></polyline>
+                                <line x1="21" y1="3" x2="14" y2="10"></line>
+                                <line x1="3" y1="21" x2="10" y2="14"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <img id="shared-photo" src="" alt="Desain Cetak Berkisah Photobooth" style="display: none;">
+                </div>
+                <div class="card-footer">
+                    <div class="card-head-row">
+                        <h2 class="card-title">Desain Cetak</h2>
+                        <span class="card-meta">HD JPG</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="download-btn" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Unduh Hasil Cetak</span>
+                    </button>
+                </div>
+            </article>
+
+            <!-- CARD 2: LIVE PHOTO (TERPISAH) -->
+            <article class="media-card" id="sec-live" style="display: none;">
+                <div class="media-stage is-loading" id="live-stage">
+                    <div class="pending-stage-box" id="live-pending-box">
+                        <div class="status-spinner"></div>
+                        <p class="pending-text">Menyiapkan Live Photo HD...</p>
+                    </div>
+                    <div class="stage-corner-actions" id="live-top-bar" style="display: none;">
+                        <button type="button" class="icon-circle-btn" id="live-play-toggle-btn" aria-label="Putar atau Jeda Live Photo" title="Putar / Jeda">
+                            <svg id="live-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="6" y="4" width="4" height="16"></rect>
+                                <rect x="14" y="4" width="4" height="16"></rect>
+                            </svg>
+                        </button>
+                        <button type="button" class="icon-circle-btn" id="live-zoom-btn" aria-label="Putar Layar Penuh" title="Layar Penuh">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <polyline points="9 21 3 21 3 15"></polyline>
+                                <line x1="21" y1="3" x2="14" y2="10"></line>
+                                <line x1="3" y1="21" x2="10" y2="14"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <video id="live-card-video" playsinline webkit-playsinline muted loop autoplay preload="auto" style="display: none;"></video>
+                    <div class="video-progress-track" id="live-progress-track" style="display: none;">
+                        <div class="video-progress-fill" id="live-progress-fill"></div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="card-head-row">
+                        <h2 class="card-title">Live Photo</h2>
+                        <span class="card-meta">HD MP4</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="download-live-composite-btn" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Unduh Live Photo</span>
+                    </button>
+                </div>
+            </article>
+
+            <!-- CARD 3: ANIMASI GIF -->
+            <article class="media-card" id="sec-gif" style="display: none;">
+                <div class="gif-stage" id="gif-item-wrapper">
+                    <div class="pending-stage-box" id="gif-skeleton" style="min-height: 200px;">
+                        <div class="status-spinner"></div>
+                        <p class="pending-text">Menyiapkan animasi GIF...</p>
+                    </div>
+                    <div class="stage-corner-actions" id="gif-top-bar" style="display: none;">
+                        <button type="button" class="icon-circle-btn" id="gif-zoom-btn" aria-label="Perbesar Animasi GIF" title="Perbesar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="15 3 21 3 21 9"></polyline>
+                                <polyline points="9 21 3 21 3 15"></polyline>
+                                <line x1="21" y1="3" x2="14" y2="10"></line>
+                                <line x1="3" y1="21" x2="10" y2="14"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <img id="gif-photo" src="" alt="Animasi Boomerang GIF" style="display: none;">
+                </div>
+                <div class="card-footer">
+                    <div class="card-head-row">
+                        <h2 class="card-title">Animasi GIF</h2>
+                        <span class="card-meta">HD GIF</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="download-gif-btn" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Unduh Animasi GIF</span>
+                    </button>
+                </div>
+            </article>
+
+            <!-- SECTION 4: FOTO ASLI -->
+            <section class="section-block" id="sec-originals" style="display: none;">
+                <div class="section-label-row">
+                    <h2 class="section-label">Foto Asli</h2>
+                    <span class="section-count" id="originals-count-badge">Memuat...</span>
+                </div>
+                <div class="originals-grid" id="originals-grid">
+                    <div class="orig-card">
+                        <div class="skeleton" style="aspect-ratio: 4/3; border-radius: 0;"></div>
+                        <div class="orig-footer"><span class="orig-label">Memuat...</span></div>
+                    </div>
+                    <div class="orig-card">
+                        <div class="skeleton" style="aspect-ratio: 4/3; border-radius: 0;"></div>
+                        <div class="orig-footer"><span class="orig-label">Memuat...</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 5: KARTU QR CODE -->
+            <section class="qr-card" id="qr-share-section" aria-label="QR Code Softfile" style="display: none;">
+                <div class="qr-card-inner">
+                    <div class="qr-preview-frame" id="qr-card-frame" title="Ketuk untuk memperbesar QR Code">
+                        <img id="qr-card-preview" src="" alt="QR Code Softfile Berkisah">
+                    </div>
+                    <h2 class="qr-title">Kartu QR Code</h2>
+                    <p class="qr-desc">Simpan atau bagikan kartu QR ini agar teman dapat langsung mengunduh semua foto sesi ini.</p>
+                    <div class="qr-status" id="qr-share-status"></div>
+                    <div class="qr-actions">
+                        <button type="button" class="btn btn-primary" id="download-qr-btn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Unduh QR</span>
+                        </button>
+                        <button type="button" class="btn btn-soft" id="copy-link-btn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span>Salin Link</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- HUBUNGI KAMI (LANGSUNG DI PALING BAWAH HALAMAN) -->
+        <section class="contact-section" id="contact-section" aria-label="Hubungi Berkisah Photobooth" style="display: none;">
+            <div class="contact-head">
+                <h2>Hubungi Kami</h2>
+                <p>Butuh bantuan softfile atau ingin booking Berkisah Photobooth untuk acara Anda?</p>
+            </div>
+
+            <div class="contact-list">
+                <a href="https://wa.me/62895622679939" target="_blank" rel="noopener noreferrer" class="contact-link-card">
+                    <div class="contact-left">
+                        <div class="contact-icon-badge wa">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="contact-name">WhatsApp</div>
+                            <div class="contact-handle">+62 895-6226-79939</div>
+                        </div>
+                    </div>
+                    <svg class="contact-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </a>
+
+                <a href="https://www.instagram.com/berkisah_photobooth?stkn=ZjBmNG10aWNzZGh1" target="_blank" rel="noopener noreferrer" class="contact-link-card">
+                    <div class="contact-left">
+                        <div class="contact-icon-badge ig">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="contact-name">Instagram</div>
+                            <div class="contact-handle">@berkisah_photobooth</div>
+                        </div>
+                    </div>
+                    <svg class="contact-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </a>
+
+                <a href="https://www.tiktok.com/@berkisah_photobooth?_r=1&_t=ZS-9A91Yr2IYuD" target="_blank" rel="noopener noreferrer" class="contact-link-card">
+                    <div class="contact-left">
+                        <div class="contact-icon-badge tt">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="contact-name">TikTok</div>
+                            <div class="contact-handle">@berkisah_photobooth</div>
+                        </div>
+                    </div>
+                    <svg class="contact-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </a>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <!-- <p>&copy; 2026 Berkisah Photobooth</p> -->
+        </footer>
+    </main>
+
+    <!-- Fullscreen Lightbox -->
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Preview Media">
+        <div class="lightbox-header">
+            <span class="lightbox-title" id="lightbox-title">Preview</span>
+            <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Tutup Preview">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="lightbox-stage" id="lightbox-stage">
+            <img id="lightbox-img" src="" alt="Preview Foto" style="display: none;">
+            <video id="lightbox-video" controls playsinline webkit-playsinline autoplay loop muted style="display: none;"></video>
+        </div>
+        <div class="lightbox-footer">
+            <button type="button" class="btn btn-primary" id="lightbox-download">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Simpan ke Galeri</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const imgUrlParam = urlParams.get('img');
+            const sessionIdParam = urlParams.get('id');
+            const tunnelSlugParam = (urlParams.get('t') || '').trim();
+            const customBoothParam = (urlParams.get('b') || '').trim();
+
+            const resolveLiveOrigin = () => {
+                if (tunnelSlugParam && /^[a-z0-9-]+$/i.test(tunnelSlugParam)) {
+                    return `https://${tunnelSlugParam.toLowerCase()}.trycloudflare.com`;
+                }
+                if (customBoothParam && /^https:\/\//i.test(customBoothParam)) {
+                    try {
+                        const parsed = new URL(customBoothParam);
+                        if (parsed.protocol === 'https:') {
+                            return `${parsed.protocol}//${parsed.host}${parsed.pathname}`.replace(/\/+$/, '');
+                        }
+                    } catch (_) {}
+                }
+                return '';
+            };
+
+            const liveBoothOrigin = resolveLiveOrigin();
+            let cloudFallbackSessionPromise = null;
+
+            const isLiveBoothUrl = (url) => {
+                if (!url) return false;
+                if (liveBoothOrigin && url.startsWith(liveBoothOrigin)) return true;
+                return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//i.test(url);
+            };
+
+            const DEFAULT_ADMIN_API_BASE = 'https://berkisah-five.vercel.app';
+            const R2_PUBLIC_BASE = 'https://pub-4847a1358be248a8914f26b3cd796bc8.r2.dev';
+            const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
+            const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
+            const R2_PROXY_BASE = (window.BERKISAH_R2_PROXY_URL || localStorage.getItem('berkisah_r2_proxy_url') || '').trim().replace(/\/+$/, '');
+
+            const cleanCloudMediaUrl = (u) => {
+                if (!u || typeof u !== 'string') return u;
+                let res = u.trim().replace('i.ibb.co.com.com', 'i.ibb.co.com');
+                if (res.includes('i.ibb.co') && !res.includes('i.ibb.co.com')) {
+                    res = res.replace('i.ibb.co', 'i.ibb.co.com');
+                }
+                return res;
+            };
+
+            const getR2FallbackProxyUrl = (rawUrl, forDownload = false) => {
+                if (!rawUrl) return '';
+                if (R2_PROXY_BASE) {
+                    return `${R2_PROXY_BASE}/?url=${encodeURIComponent(rawUrl)}${forDownload ? '&download=1' : ''}`;
+                }
+                if (liveBoothOrigin) {
+                    return `${liveBoothOrigin}/r2-media?url=${encodeURIComponent(rawUrl)}${forDownload ? '&download=1' : ''}`;
+                }
+                return rawUrl;
+            };
+
+            const mapSupabaseSessionRow = (row) => {
+                if (!row || !row.session_id) return null;
+                const matchData = (row.match_data && typeof row.match_data === 'object') ? row.match_data : {};
+                const liveCompositeUrl = (typeof matchData.liveCompositeUrl === 'string' && /^https?:\/\//i.test(matchData.liveCompositeUrl))
+                    ? cleanCloudMediaUrl(matchData.liveCompositeUrl)
+                    : null;
+                const gifUrl = cleanCloudMediaUrl(row.gif_url);
+                const animationMode = ['both', 'live_photo', 'gif'].includes(matchData.animationMode)
+                    ? matchData.animationMode
+                    : (liveCompositeUrl ? (gifUrl ? 'both' : 'live_photo') : 'gif');
+                return {
+                    sessionId: row.session_id,
+                    eventId: row.event_id || 'default',
+                    eventName: row.event_name || 'Default Event',
+                    timestamp: row.timestamp_ms || Date.parse(row.uploaded_at_iso || row.created_at) || Date.now(),
+                    compositeUrl: cleanCloudMediaUrl(row.composite_url),
+                    originalsUrls: (Array.isArray(row.originals_urls) ? row.originals_urls : []).map(cleanCloudMediaUrl),
+                    gifUrl,
+                    liveCompositeUrl,
+                    animationMode
+                };
+            };
+
+            const fetchSessionFromCloud = async (sessionId) => {
+                if (!sessionId) return { status: 400, data: null };
+                try {
+                    const sbRes = await fetchWithTimeout(
+                        `${SUPABASE_REST_URL}/photo_sessions?session_id=eq.${encodeURIComponent(sessionId)}&select=session_id,event_id,event_name,timestamp_ms,uploaded_at_iso,composite_url,originals_urls,gif_url,match_data,created_at&limit=1`,
+                        5000
+                    );
+                    if (sbRes.ok) {
+                        const rows = await sbRes.json();
+                        if (Array.isArray(rows) && rows.length > 0) {
+                            return { status: 200, data: mapSupabaseSessionRow(rows[0]) };
+                        }
+                        return { status: 202, data: null };
+                    }
+                } catch (_) {}
+
+                const r = await fetch(`${DEFAULT_ADMIN_API_BASE}/api/session?id=${encodeURIComponent(sessionId)}`, { cache: 'no-store' });
+                if (r.status === 200) {
+                    const payload = await r.json().catch(() => null);
+                    if (payload && payload.success && payload.data) {
+                        return { status: 200, data: payload.data };
+                    }
+                }
+                return { status: r.status, data: null };
+            };
+
+            const fetchWithTimeout = async (url, timeoutMs = 3200, extraHeaders = null) => {
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+                try {
+                    const opts = {
+                        cache: 'no-store',
+                        signal: controller ? controller.signal : undefined
+                    };
+                    if (extraHeaders) opts.headers = extraHeaders;
+                    else if (url.startsWith(SUPABASE_REST_URL)) {
+                        opts.headers = {
+                            apikey: SUPABASE_ANON_KEY,
+                            Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+                        };
+                    }
+                    return await fetch(url, opts);
+                } finally {
+                    if (timer) clearTimeout(timer);
+                }
+            };
+
+            const fetchCloudSessionOnce = async () => {
+                if (!sessionIdParam) return null;
+                if (cloudFallbackSessionPromise) return cloudFallbackSessionPromise;
+                cloudFallbackSessionPromise = (async () => {
+                    try {
+                        const res = await fetchSessionFromCloud(sessionIdParam);
+                        const d = res && res.status === 200 ? res.data : null;
+                        if (d && (
+                            d.compositeUrl ||
+                            (Array.isArray(d.originalsUrls) && d.originalsUrls.length > 0) ||
+                            d.gifUrl ||
+                            d.liveCompositeUrl
+                        )) {
+                            return d;
+                        }
+                    } catch (_) {}
+                    return null;
+                })();
+                const res = await cloudFallbackSessionPromise;
+                if (!res) cloudFallbackSessionPromise = null;
+                return res;
+            };
+
+            const optimizeDisplayImg = (url, width) => {
+                if (!url) return '';
+                if (url.startsWith('data:') || url.startsWith('blob:') || url.includes('wsrv.nl')) return url;
+                if (isLiveBoothUrl(url)) {
+                    if (/\.gif(\?|$)/i.test(url)) return url;
+                    const sep = url.includes('?') ? '&' : '?';
+                    return `${url}${sep}w=${width}`;
+                }
+                if (/\.gif(\?|$)/i.test(url)) return url;
+                try {
+                    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&output=webp&q=84&il=1`;
+                } catch (_) {
+                    return url;
+                }
+            };
+
+            const downloadFileWithFallback = async (primaryUrl, filename, fallbackKind, fallbackIndex = -1) => {
+                const tryFetchDownload = async (targetUrl) => {
+                    if (targetUrl.startsWith('data:') || targetUrl.startsWith('blob:')) {
+                        const a = document.createElement('a');
+                        a.href = targetUrl;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        return;
+                    }
+                    const response = await fetch(targetUrl);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const blob = await response.blob();
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = blobUrl;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+                };
+
+                try {
+                    await tryFetchDownload(primaryUrl);
+                    return true;
+                } catch (_) {
+                    if (isLiveBoothUrl(primaryUrl) && sessionIdParam) {
+                        const cloudData = await fetchCloudSessionOnce();
+                        if (cloudData) {
+                            let cloudUrl = '';
+                            if (fallbackKind === 'composite') cloudUrl = cloudData.compositeUrl || '';
+                            else if (fallbackKind === 'gif') cloudUrl = cloudData.gifUrl || '';
+                            else if (fallbackKind === 'live_composite') cloudUrl = cloudData.liveCompositeUrl || '';
+                            else if (fallbackKind === 'original' && Array.isArray(cloudData.originalsUrls)) {
+                                cloudUrl = cloudData.originalsUrls[fallbackIndex] || '';
+                            }
+                            if (cloudUrl) {
+                                try {
+                                    await tryFetchDownload(cloudUrl);
+                                    return true;
+                                } catch (_) {
+                                    window.open(cloudUrl, '_blank');
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    const isVideo = fallbackKind === 'live_composite' || /\.(mp4|webm|mov)(\?|$)/i.test(primaryUrl);
+                    if (isVideo && /\.r2\.dev\//i.test(primaryUrl)) {
+                        try {
+                            await tryFetchDownload(getR2FallbackProxyUrl(primaryUrl, true));
+                            return true;
+                        } catch (_) {}
+                    }
+                    if (!isVideo && /^https?:\/\//i.test(primaryUrl) && !primaryUrl.includes('wsrv.nl')) {
+                        const stripped = primaryUrl.replace(/^https?:\/\//i, '');
+                        const imgProxies = /\.gif(\?|$)/i.test(primaryUrl)
+                            ? [
+                                `https://wsrv.nl/?url=${encodeURIComponent(primaryUrl)}&n=-1`,
+                                `https://images.weserv.nl/?url=${encodeURIComponent(stripped)}&n=-1`
+                              ]
+                            : [
+                                `https://wsrv.nl/?url=${encodeURIComponent(primaryUrl)}&output=jpg&q=95`,
+                                `https://images.weserv.nl/?url=${encodeURIComponent(stripped)}&output=jpg&q=95`
+                              ];
+                        for (const proxyUrl of imgProxies) {
+                            try {
+                                await tryFetchDownload(proxyUrl);
+                                return true;
+                            } catch (_) {}
+                        }
+                    }
+                    const fallbackOpenUrl = isLiveBoothUrl(primaryUrl)
+                        ? `${primaryUrl}${primaryUrl.includes('?') ? '&' : '?'}download=1`
+                        : (isVideo && /\.r2\.dev\//i.test(primaryUrl)
+                            ? getR2FallbackProxyUrl(primaryUrl, true)
+                            : (!isVideo && /^https?:\/\//i.test(primaryUrl)
+                                ? `https://wsrv.nl/?url=${encodeURIComponent(primaryUrl)}${/\.gif(\?|$)/i.test(primaryUrl) ? '&n=-1' : '&output=jpg&q=95'}`
+                                : primaryUrl));
+                    window.open(fallbackOpenUrl, '_blank');
+                    return false;
+                }
+            };
+
+            // State
+            let activeCompositeImgUrl = '';
+            let activeEventName = '';
+            let activeEventId = '';
+            let activeEventSettings = { logoMode: 'default', logoUrl: '', showContact: true, showQr: true, autoDownloadQr: true };
+            let eventSettingsLoaded = !sessionIdParam;
+            let eventSettingsRequestId = 0;
+            let logoLoadRequestId = 0;
+            let activeLiveCompositeUrl = '';
+            let activeGifUrl = '';
+            let activeOriginalsKey = '';
+            let activeAnimationMode = 'gif';
+
+            // DOM refs
+            const spinner = document.getElementById('spinner');
+            const brandTagline = document.getElementById('brand-tagline');
+
+            const secPrint = document.getElementById('sec-print');
+            const printStage = document.getElementById('print-stage');
+            const printTopBar = document.getElementById('print-top-bar');
+            const printZoomBtn = document.getElementById('print-zoom-btn');
+            const mainSkeleton = document.getElementById('main-skeleton');
+            const photoImg = document.getElementById('shared-photo');
+            const downloadBtn = document.getElementById('download-btn');
+
+            const secLive = document.getElementById('sec-live');
+            const liveStage = document.getElementById('live-stage');
+            const livePendingBox = document.getElementById('live-pending-box');
+            const liveTopBar = document.getElementById('live-top-bar');
+            const livePlayToggleBtn = document.getElementById('live-play-toggle-btn');
+            const liveToggleIcon = document.getElementById('live-toggle-icon');
+            const liveZoomBtn = document.getElementById('live-zoom-btn');
+            const liveCardVideo = document.getElementById('live-card-video');
+            const liveProgressTrack = document.getElementById('live-progress-track');
+            const liveProgressFill = document.getElementById('live-progress-fill');
+            const dlLiveBtn = document.getElementById('download-live-composite-btn');
+
+            const secGif = document.getElementById('sec-gif');
+            const gifWrapper = document.getElementById('gif-item-wrapper');
+            const gifSkeleton = document.getElementById('gif-skeleton');
+            const gifTopBar = document.getElementById('gif-top-bar');
+            const gifZoomBtn = document.getElementById('gif-zoom-btn');
+            const gifPhoto = document.getElementById('gif-photo');
+            const downloadGifBtn = document.getElementById('download-gif-btn');
+
+            const secOriginals = document.getElementById('sec-originals');
+            const originalsGrid = document.getElementById('originals-grid');
+            const originalsCountBadge = document.getElementById('originals-count-badge');
+
+            const applyEventDisplaySettings = () => {
+                const logoLink = document.querySelector('.brand-logo-link');
+                const logoImage = document.getElementById('brand-logo-img');
+                const logoMode = activeEventSettings.logoMode || 'default';
+                const defaultLogoUrl = './assets/logo_berkisah.png';
+                const logoRequestId = ++logoLoadRequestId;
+                const hideLogo = () => {
+                    if (logoLink) logoLink.style.display = 'none';
+                    if (logoImage) logoImage.onerror = null;
+                };
+                const showDefaultLogo = () => {
+                    if (!logoLink || !logoImage) return;
+                    logoImage.onerror = null;
+                    logoImage.src = defaultLogoUrl;
+                    logoImage.alt = 'Berkisah Photobooth';
+                    logoLink.style.display = 'inline-flex';
+                };
+                if (sessionIdParam && !eventSettingsLoaded) {
+                    // Wait for this session's event settings before showing any brand logo.
+                    hideLogo();
+                } else if (logoMode === 'hidden') {
+                    hideLogo();
+                } else if (logoMode === 'custom' && activeEventSettings.logoUrl && logoLink && logoImage) {
+                    // Try the public R2 URL, then the backend proxy. Never replace a selected
+                    // event logo with the Berkisah logo if the custom image cannot be loaded.
+                    hideLogo();
+                    const customLogoUrl = activeEventSettings.logoUrl;
+                    const strippedLogo = customLogoUrl.replace(/^https?:\/\//i, '');
+                    const candidates = [
+                        customLogoUrl,
+                        `https://wsrv.nl/?url=${encodeURIComponent(customLogoUrl)}&w=500&output=png`,
+                        `https://images.weserv.nl/?url=${encodeURIComponent(strippedLogo)}&w=500&output=png`,
+                    ];
+                    let candidateIndex = 0;
+                    const tryNextLogoUrl = () => {
+                        if (logoRequestId !== logoLoadRequestId) return;
+                        if (candidateIndex >= candidates.length) {
+                            console.warn('Logo event tidak dapat dimuat:', customLogoUrl);
+                            hideLogo();
+                            return;
+                        }
+                        const candidateUrl = candidates[candidateIndex++];
+                        const probe = new Image();
+                        probe.onload = () => {
+                            if (logoRequestId !== logoLoadRequestId) return;
+                            logoImage.onerror = () => {
+                                hideLogo();
+                                tryNextLogoUrl();
+                            };
+                            logoImage.src = candidateUrl;
+                            logoImage.alt = 'Logo Event';
+                            logoLink.style.display = 'inline-flex';
+                        };
+                        probe.onerror = tryNextLogoUrl;
+                        probe.src = candidateUrl;
+                    };
+                    tryNextLogoUrl();
+                } else {
+                    showDefaultLogo();
+                }
+
+                const contactSection = document.getElementById('contact-section');
+                if (contactSection) contactSection.style.display = activeEventSettings.showContact ? 'block' : 'none';
+                const qrSection = document.getElementById('qr-share-section');
+                if (qrSection) qrSection.style.display = activeEventSettings.showQr && cachedQrDataUrl ? 'block' : 'none';
+                const headerDownloadQrBtn = document.getElementById('header-download-qr-btn');
+                if (headerDownloadQrBtn) headerDownloadQrBtn.style.display = activeEventSettings.showQr ? 'inline-flex' : 'none';
+            };
+
+            const loadEventDisplaySettings = async (eventId) => {
+                const cleanEventId = String(eventId || '').trim();
+                if (!cleanEventId || cleanEventId === 'default') {
+                    eventSettingsRequestId += 1;
+                    activeEventId = cleanEventId || 'default';
+                    activeEventSettings = { logoMode: 'default', logoUrl: '', showContact: true, showQr: true, autoDownloadQr: true };
+                    eventSettingsLoaded = true;
+                    applyEventDisplaySettings();
+                    return;
+                }
+                if (cleanEventId === activeEventId && eventSettingsLoaded) return;
+
+                activeEventId = cleanEventId;
+                eventSettingsLoaded = false;
+                activeEventSettings = { logoMode: 'default', logoUrl: '', showContact: true, showQr: true, autoDownloadQr: true };
+                cachedQrBlob = null;
+                cachedQrDataUrl = '';
+                lastBuiltQrSignature = '';
+                applyEventDisplaySettings();
+                const requestId = ++eventSettingsRequestId;
+                try {
+                    const safeEvId = cleanEventId.replace(/[^a-zA-Z0-9_-]/g, '_');
+                    let payload = null;
+                    try {
+                        const r2Res = await fetchWithTimeout(`${R2_PUBLIC_BASE}/event-settings/${encodeURIComponent(safeEvId)}.json`, 2500);
+                        if (r2Res.ok) {
+                            const r2Settings = await r2Res.json();
+                            payload = { event: { settings: r2Settings } };
+                        }
+                    } catch (_) {}
+                    if (!payload) {
+                        const response = await fetch(`${DEFAULT_ADMIN_API_BASE}/api/events?eventId=${encodeURIComponent(cleanEventId)}`);
+                        payload = response.ok ? await response.json() : null;
+                    }
+                    if (requestId !== eventSettingsRequestId) return;
+                    const raw = payload?.event?.settings || {};
+                    const logoUrl = typeof raw.logoUrl === 'string' ? raw.logoUrl : '';
+                    activeEventSettings = {
+                        logoMode: ['default', 'hidden', 'custom'].includes(raw.logoMode) ? raw.logoMode : 'default',
+                        logoUrl,
+                        showContact: raw.showContact !== false,
+                        showQr: raw.showQr !== false,
+                        autoDownloadQr: raw.autoDownloadQr !== false,
+                    };
+                } catch (error) {
+                    if (requestId !== eventSettingsRequestId) return;
+                    console.warn('Pengaturan tampilan event tidak dapat dimuat:', error?.message || error);
+                    activeEventSettings = { logoMode: 'default', logoUrl: '', showContact: true, showQr: true, autoDownloadQr: true };
+                }
+                if (requestId !== eventSettingsRequestId) return;
+                eventSettingsLoaded = true;
+                applyEventDisplaySettings();
+                refreshBrandedQrCard(true);
+            };
+
+            const updateSessionMetadata = (data) => {
+                if (!data) return;
+                if (data.eventId && data.eventId !== activeEventId) {
+                    loadEventDisplaySettings(data.eventId);
+                } else if (!data.eventId && sessionIdParam && !activeEventId) {
+                    loadEventDisplaySettings('default');
+                }
+                if (data.eventName && data.eventName !== 'Default Event') {
+                    const cleanName = String(data.eventName).trim();
+                    if (cleanName) {
+                        activeEventName = cleanName;
+                        if (brandTagline) brandTagline.textContent = cleanName;
+                    }
+                }
+            };
+
+            // ================= LIGHTBOX =================
+            const lightbox = document.getElementById('lightbox');
+            const lightboxTitle = document.getElementById('lightbox-title');
+            const lightboxImg = document.getElementById('lightbox-img');
+            const lightboxVideo = document.getElementById('lightbox-video');
+            const lightboxClose = document.getElementById('lightbox-close');
+            const lightboxDownload = document.getElementById('lightbox-download');
+            const lightboxStage = document.getElementById('lightbox-stage');
+
+            const closeLightbox = () => {
+                if (!lightbox) return;
+                lightbox.classList.remove('show');
+                document.body.style.overflow = '';
+                document.documentElement.style.overflow = '';
+                if (lightboxVideo) {
+                    try {
+                        lightboxVideo.pause();
+                        lightboxVideo.removeAttribute('src');
+                        lightboxVideo.load();
+                    } catch (_) {}
+                }
+                setTimeout(() => {
+                    lightbox.style.display = 'none';
+                }, 220);
+            };
+
+            window.openLightbox = ({ kind = 'image', url, title = 'Preview', fallbackKind = 'original', fallbackIndex = -1, filename = '' }) => {
+                if (!url || !lightbox) return;
+                if (lightboxTitle) lightboxTitle.textContent = title;
+
+                if (kind === 'video') {
+                    lightboxImg.style.display = 'none';
+                    lightboxImg.removeAttribute('src');
+                    lightboxVideo.style.display = 'block';
+                    lightboxVideo.dataset.r2ProxyTried = '';
+                    lightboxVideo.onerror = () => {
+                        if (/\.r2\.dev\//i.test(lightboxVideo.src) && lightboxVideo.dataset.r2ProxyTried !== '1') {
+                            lightboxVideo.dataset.r2ProxyTried = '1';
+                            lightboxVideo.src = getR2FallbackProxyUrl(url, false);
+                            lightboxVideo.load();
+                            lightboxVideo.play().catch(() => {});
+                        }
+                    };
+                    lightboxVideo.src = url;
+                    lightboxVideo.load();
+                    lightboxVideo.play().catch(() => {});
+                } else {
+                    lightboxVideo.style.display = 'none';
+                    try { lightboxVideo.pause(); lightboxVideo.removeAttribute('src'); } catch (_) {}
+                    lightboxImg.style.display = 'block';
+                    lightboxImg.dataset.wsrvFallbackTried = '';
+                    lightboxImg.onerror = () => {
+                        if (!lightboxImg.src.includes('wsrv.nl') && !isLiveBoothUrl(lightboxImg.src) && lightboxImg.dataset.wsrvFallbackTried !== '1') {
+                            lightboxImg.dataset.wsrvFallbackTried = '1';
+                            lightboxImg.src = /\.gif(\?|$)/i.test(url)
+                                ? `https://wsrv.nl/?url=${encodeURIComponent(url)}&n=-1`
+                                : `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=1400&output=webp&q=88`;
+                        }
+                    };
+                    lightboxImg.src = url;
+                }
+
+                const defaultName = kind === 'video'
+                    ? `berkisah_live_photo_${Date.now()}.mp4`
+                    : (url.includes('.gif') ? `berkisah_animation_${Date.now()}.gif` : `berkisah_photo_${Date.now()}.jpg`);
+                const dlName = filename || defaultName;
+
+                if (lightboxDownload) {
+                    const span = lightboxDownload.querySelector('span');
+                    if (span) span.textContent = kind === 'video' ? 'Simpan Video' : 'Simpan ke Galeri';
+                    lightboxDownload.disabled = false;
+                    lightboxDownload.onclick = async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const prev = span ? span.textContent : '';
+                        if (span) span.textContent = 'Menyimpan...';
+                        lightboxDownload.disabled = true;
+                        await downloadFileWithFallback(url, dlName, fallbackKind, fallbackIndex);
+                        setTimeout(() => {
+                            if (span) span.textContent = prev;
+                            lightboxDownload.disabled = false;
+                        }, 900);
+                    };
+                }
+
+                document.body.style.overflow = 'hidden';
+                document.documentElement.style.overflow = 'hidden';
+                lightbox.style.display = 'flex';
+                requestAnimationFrame(() => lightbox.classList.add('show'));
+            };
+
+            if (lightboxClose) lightboxClose.onclick = closeLightbox;
+            if (lightbox) {
+                lightbox.addEventListener('click', (e) => {
+                    if (e.target === lightbox || e.target === lightboxStage) closeLightbox();
+                });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && lightbox && lightbox.classList.contains('show')) {
+                    closeLightbox();
+                }
+            });
+
+            // ================= LIVE PHOTO CARD =================
+            const updateLivePlayIcon = (isPaused) => {
+                if (!liveToggleIcon) return;
+                liveToggleIcon.innerHTML = isPaused
+                    ? '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"></polygon>'
+                    : '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+            };
+
+            const showLivePhotoPendingCard = () => {
+                if (activeLiveCompositeUrl) return;
+                if (secLive) secLive.style.display = 'flex';
+                if (livePendingBox) livePendingBox.style.display = 'flex';
+                if (liveCardVideo) liveCardVideo.style.display = 'none';
+                if (liveTopBar) liveTopBar.style.display = 'none';
+                if (liveProgressTrack) liveProgressTrack.style.display = 'none';
+                if (dlLiveBtn) dlLiveBtn.disabled = true;
+            };
+
+            const hideLivePlaceholderIfEmpty = () => {
+                if (!activeLiveCompositeUrl && secLive) {
+                    secLive.style.display = 'none';
+                }
+            };
+
+            const renderSeparateLivePhotoCard = (liveUrl) => {
+                if (!liveUrl || liveUrl === activeLiveCompositeUrl) return;
+                activeLiveCompositeUrl = liveUrl;
+
+                if (secLive) secLive.style.display = 'flex';
+                if (livePendingBox) livePendingBox.style.display = 'none';
+                if (liveTopBar) liveTopBar.style.display = 'flex';
+                if (liveProgressTrack) liveProgressTrack.style.display = 'block';
+
+                if (liveCardVideo) {
+                    if (activeCompositeImgUrl) {
+                        liveCardVideo.poster = optimizeDisplayImg(activeCompositeImgUrl, 720);
+                    }
+                    liveCardVideo.src = liveUrl;
+                    liveCardVideo.style.display = 'block';
+                    liveCardVideo.muted = true;
+                    liveCardVideo.loop = true;
+                    liveCardVideo.playsInline = true;
+                    liveCardVideo.load();
+
+                    liveCardVideo.onloadedmetadata = () => {
+                        if (liveStage) liveStage.classList.remove('is-loading');
+                        liveCardVideo.play().then(() => updateLivePlayIcon(false)).catch(() => updateLivePlayIcon(true));
+                    };
+
+                    liveCardVideo.ontimeupdate = () => {
+                        if (liveProgressFill && liveCardVideo.duration > 0) {
+                            const pct = Math.min(100, (liveCardVideo.currentTime / liveCardVideo.duration) * 100);
+                            liveProgressFill.style.width = `${pct.toFixed(1)}%`;
+                        }
+                    };
+
+                    liveCardVideo.onplay = () => updateLivePlayIcon(false);
+                    liveCardVideo.onpause = () => updateLivePlayIcon(true);
+
+                    liveCardVideo.onerror = async () => {
+                        if (isLiveBoothUrl(liveUrl) && sessionIdParam) {
+                            const cloudData = await fetchCloudSessionOnce();
+                            const cloudLive = cloudData && cloudData.liveCompositeUrl ? cloudData.liveCompositeUrl : '';
+                            if (cloudLive && liveCardVideo.src !== cloudLive) {
+                                activeLiveCompositeUrl = cloudLive;
+                                liveCardVideo.src = cloudLive;
+                                liveCardVideo.load();
+                                liveCardVideo.play().catch(() => {});
+                                return;
+                            }
+                        }
+                        if (/\.r2\.dev\//i.test(liveCardVideo.src) && liveCardVideo.dataset.r2ProxyTried !== '1') {
+                            liveCardVideo.dataset.r2ProxyTried = '1';
+                            const targetR2 = activeLiveCompositeUrl || liveUrl;
+                            liveCardVideo.src = getR2FallbackProxyUrl(targetR2, false);
+                            liveCardVideo.load();
+                            liveCardVideo.play().catch(() => {});
+                        }
+                    };
+
+                    liveCardVideo.play().then(() => updateLivePlayIcon(false)).catch(() => updateLivePlayIcon(true));
+                }
+
+                const openLiveFullscreen = () => {
+                    const ext = /\.webm(\?|$)/i.test(activeLiveCompositeUrl) ? 'webm' : 'mp4';
+                    openLightbox({
+                        kind: 'video',
+                        url: activeLiveCompositeUrl,
+                        title: 'Live Photo',
+                        fallbackKind: 'live_composite',
+                        filename: `berkisah_live_photo_${Date.now()}.${ext}`
+                    });
+                };
+
+                if (livePlayToggleBtn && liveCardVideo) {
+                    livePlayToggleBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        if (liveCardVideo.paused) liveCardVideo.play().catch(() => {});
+                        else liveCardVideo.pause();
+                    };
+                }
+                if (liveZoomBtn) {
+                    liveZoomBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        openLiveFullscreen();
+                    };
+                }
+                if (liveStage) {
+                    liveStage.onclick = (e) => {
+                        if (e.target.closest('button')) return;
+                        openLiveFullscreen();
+                    };
+                }
+
+                if (dlLiveBtn) {
+                    dlLiveBtn.disabled = false;
+                    dlLiveBtn.onclick = async (e) => {
+                        e.stopPropagation();
+                        const span = dlLiveBtn.querySelector('span');
+                        const prev = span ? span.textContent : '';
+                        if (span) span.textContent = 'Menyimpan Video...';
+                        dlLiveBtn.disabled = true;
+                        const ext = /\.webm(\?|$)/i.test(activeLiveCompositeUrl) ? 'webm' : 'mp4';
+                        await downloadFileWithFallback(
+                            activeLiveCompositeUrl,
+                            `berkisah_live_photo_${Date.now()}.${ext}`,
+                            'live_composite'
+                        );
+                        setTimeout(() => {
+                            if (span) span.textContent = prev;
+                            dlLiveBtn.disabled = false;
+                        }, 900);
+                    };
+                }
+            };
+
+            // ================= GIF CARD =================
+            const showGifPendingSection = () => {
+                if (activeGifUrl) return;
+                if (secGif) secGif.style.display = 'flex';
+                if (gifSkeleton) gifSkeleton.style.display = 'flex';
+                if (gifPhoto) gifPhoto.style.display = 'none';
+                if (gifTopBar) gifTopBar.style.display = 'none';
+                if (downloadGifBtn) downloadGifBtn.disabled = true;
+            };
+
+            const hideGifPlaceholderIfEmpty = () => {
+                if (!activeGifUrl && secGif) {
+                    secGif.style.display = 'none';
+                }
+            };
+
+            const renderGifSection = (gifUrl) => {
+                if (!gifUrl || gifUrl === activeGifUrl) return;
+                activeGifUrl = gifUrl;
+
+                if (secGif) secGif.style.display = 'flex';
+                if (gifSkeleton) gifSkeleton.style.display = 'none';
+                if (gifTopBar) gifTopBar.style.display = 'flex';
+                if (gifPhoto) {
+                    gifPhoto.src = gifUrl;
+                    gifPhoto.style.display = 'block';
+                    gifPhoto.onerror = async () => {
+                        if (isLiveBoothUrl(gifUrl) && sessionIdParam && gifPhoto.dataset.cloudTried !== '1') {
+                            gifPhoto.dataset.cloudTried = '1';
+                            const cloudData = await fetchCloudSessionOnce();
+                            if (cloudData && cloudData.gifUrl && gifPhoto.src !== cloudData.gifUrl) {
+                                activeGifUrl = cloudData.gifUrl;
+                                gifPhoto.src = cloudData.gifUrl;
+                                return;
+                            }
+                        }
+                        if (!gifPhoto.src.includes('wsrv.nl') && !isLiveBoothUrl(gifPhoto.src) && gifPhoto.dataset.wsrvTried !== '1') {
+                            gifPhoto.dataset.wsrvTried = '1';
+                            gifPhoto.src = `https://wsrv.nl/?url=${encodeURIComponent(activeGifUrl || gifUrl)}&n=-1`;
+                            return;
+                        }
+                        if (!gifPhoto.src.includes('images.weserv.nl') && !isLiveBoothUrl(gifPhoto.src) && gifPhoto.dataset.weservTried !== '1') {
+                            gifPhoto.dataset.weservTried = '1';
+                            const strippedGif = (activeGifUrl || gifUrl).replace(/^https?:\/\//i, '');
+                            gifPhoto.src = `https://images.weserv.nl/?url=${encodeURIComponent(strippedGif)}&n=-1`;
+                        }
+                    };
+                }
+
+                const openGifLightbox = () => openLightbox({
+                    kind: 'image',
+                    url: activeGifUrl,
+                    title: 'Animasi GIF',
+                    fallbackKind: 'gif',
+                    filename: `berkisah_animation_${Date.now()}.gif`
+                });
+
+                if (gifWrapper) {
+                    gifWrapper.onclick = (e) => {
+                        if (e.target.closest('button')) return;
+                        openGifLightbox();
+                    };
+                }
+                if (gifZoomBtn) {
+                    gifZoomBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        openGifLightbox();
+                    };
+                }
+
+                if (downloadGifBtn) {
+                    downloadGifBtn.disabled = false;
+                    downloadGifBtn.onclick = async (e) => {
+                        e.stopPropagation();
+                        const span = downloadGifBtn.querySelector('span');
+                        const prev = span ? span.textContent : '';
+                        if (span) span.textContent = 'Menyimpan GIF...';
+                        downloadGifBtn.disabled = true;
+                        await downloadFileWithFallback(activeGifUrl, `berkisah_animation_${Date.now()}.gif`, 'gif');
+                        setTimeout(() => {
+                            if (span) span.textContent = prev;
+                            downloadGifBtn.disabled = false;
+                        }, 900);
+                    };
+                }
+            };
+
+            // ================= ORIGINALS GRID =================
+            const hideOriginalSkeletonsIfEmpty = () => {
+                if (!activeOriginalsKey && secOriginals) {
+                    secOriginals.style.display = 'none';
+                }
+            };
+
+            const renderOriginalsSection = (originalUrls = []) => {
+                const urls = Array.isArray(originalUrls) ? originalUrls.filter(Boolean) : [];
+                if (urls.length === 0) return;
+
+                const nextKey = urls.join('|');
+                if (nextKey === activeOriginalsKey) return;
+                activeOriginalsKey = nextKey;
+
+                if (secOriginals) secOriginals.style.display = 'flex';
+                if (originalsCountBadge) originalsCountBadge.textContent = `${urls.length} Foto`;
+                if (originalsGrid) originalsGrid.innerHTML = '';
+
+                urls.forEach((origUrl, index) => {
+                    const card = document.createElement('article');
+                    card.className = 'orig-card';
+                    const optimizedUrl = optimizeDisplayImg(origUrl, 720);
+
+                    card.innerHTML = `
+                        <div class="orig-thumb-wrap" title="Ketuk untuk memperbesar">
+                            <img src="${optimizedUrl}" alt="Foto Asli ${index + 1}" loading="lazy">
+                        </div>
+                        <div class="orig-footer">
+                            <span class="orig-label">Foto ${index + 1}</span>
+                            <button type="button" class="orig-dl-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                <span>Unduh</span>
+                            </button>
+                        </div>
+                    `;
+
+                    const thumbWrap = card.querySelector('.orig-thumb-wrap');
+                    const imgEl = card.querySelector('img');
+                    const dlBtn = card.querySelector('.orig-dl-btn');
+
+                    if (thumbWrap) {
+                        thumbWrap.addEventListener('click', () => {
+                            openLightbox({
+                                kind: 'image',
+                                url: origUrl,
+                                title: `Foto Asli ${index + 1}`,
+                                fallbackKind: 'original',
+                                fallbackIndex: index,
+                                filename: `berkisah_original_${index + 1}_${Date.now()}.jpg`
+                            });
+                        });
+                    }
+
+                    if (imgEl) {
+                        imgEl.addEventListener('error', async () => {
+                            if (imgEl.src.includes('wsrv.nl') && imgEl.dataset.rawFallbackTried !== '1') {
+                                imgEl.dataset.rawFallbackTried = '1';
+                                imgEl.src = origUrl;
+                                return;
+                            }
+                            if (isLiveBoothUrl(origUrl)) {
+                                const cloudData = await fetchCloudSessionOnce();
+                                const cloudOrig = cloudData && Array.isArray(cloudData.originalsUrls) ? cloudData.originalsUrls[index] : '';
+                                if (cloudOrig && imgEl.src !== optimizeDisplayImg(cloudOrig, 720)) {
+                                    imgEl.src = optimizeDisplayImg(cloudOrig, 720);
+                                }
+                            }
+                        });
+                    }
+
+                    if (dlBtn) {
+                        dlBtn.addEventListener('click', async (e) => {
+                            e.stopPropagation();
+                            const span = dlBtn.querySelector('span');
+                            const prev = span ? span.textContent : '';
+                            if (span) span.textContent = '...';
+                            dlBtn.disabled = true;
+                            await downloadFileWithFallback(
+                                origUrl,
+                                `berkisah_original_${index + 1}_${Date.now()}.jpg`,
+                                'original',
+                                index
+                            );
+                            setTimeout(() => {
+                                if (span) span.textContent = prev;
+                                dlBtn.disabled = false;
+                            }, 900);
+                        });
+                    }
+
+                    originalsGrid.appendChild(card);
+                });
+            };
+
+            // ================= EXTRAS POLLING =================
+            const isSessionExtrasComplete = (data) => {
+                if (!data) return false;
+                const mode = data.animationMode || activeAnimationMode || 'gif';
+                const originals = Array.isArray(data.originalsUrls) ? data.originalsUrls.filter(Boolean) : [];
+                const needsGif = (mode === 'gif' || mode === 'both') && data.gifPending !== false;
+                const needsLive = (mode === 'live_photo' || mode === 'both');
+                const gifDone = !needsGif || Boolean(data.gifUrl);
+                const liveDone = !needsLive || Boolean(data.liveCompositeUrl);
+                return originals.length > 0 && gifDone && liveDone;
+            };
+
+            const startExtrasFollowupPoll = (sessionId, preferLiveFirst = false) => {
+                let attempts = 0;
+                let useLive = Boolean(preferLiveFirst && liveBoothOrigin);
+                let liveFailures = 0;
+
+                const extrasPollInterval = setInterval(async () => {
+                    attempts++;
+                    try {
+                        if (useLive) {
+                            const r = await fetchWithTimeout(`${liveBoothOrigin}/api/local-session?id=${encodeURIComponent(sessionId)}`, 2500);
+                            if (r.status === 200) {
+                                const payload = await r.json();
+                                if (payload.success && payload.data) {
+                                    const d = payload.data;
+                                    updateSessionMetadata(d);
+                                    if (d.animationMode) activeAnimationMode = d.animationMode;
+                                    renderOriginalsSection(d.originalsUrls || []);
+                                    if (d.gifUrl) renderGifSection(d.gifUrl);
+                                    if (d.liveCompositeUrl) renderSeparateLivePhotoCard(d.liveCompositeUrl);
+                                    if (d.animationMode === 'live_photo' && !d.gifUrl) hideGifPlaceholderIfEmpty();
+
+                                    if (isSessionExtrasComplete(d)) {
+                                        if (!d.gifUrl) hideGifPlaceholderIfEmpty();
+                                        if (!d.liveCompositeUrl) hideLivePlaceholderIfEmpty();
+                                        clearInterval(extrasPollInterval);
+                                        return;
+                                    }
+                                    if (!d.gifPending && !d.liveCompositePending && (d.originalsUrls || []).length > 0 && attempts >= 5) {
+                                        hideGifPlaceholderIfEmpty();
+                                        hideLivePlaceholderIfEmpty();
+                                        clearInterval(extrasPollInterval);
+                                        return;
+                                    }
+                                }
+                            } else {
+                                liveFailures++;
+                            }
+                            if (liveFailures >= 2 || attempts >= 18) useLive = false;
+                            return;
+                        }
+
+                        const res = await fetchSessionFromCloud(sessionId);
+                        if (res.status === 200 && res.data) {
+                            const d = res.data;
+                            updateSessionMetadata(d);
+                            if (d.animationMode) activeAnimationMode = d.animationMode;
+                            renderOriginalsSection(d.originalsUrls || []);
+                            if (d.gifUrl) renderGifSection(d.gifUrl);
+                            if (d.liveCompositeUrl) renderSeparateLivePhotoCard(d.liveCompositeUrl);
+                            if (d.animationMode === 'live_photo' && !d.gifUrl) hideGifPlaceholderIfEmpty();
+
+                            if (isSessionExtrasComplete(d)) {
+                                if (!d.gifUrl) hideGifPlaceholderIfEmpty();
+                                if (!d.liveCompositeUrl) hideLivePlaceholderIfEmpty();
+                                clearInterval(extrasPollInterval);
+                                return;
+                            }
+                        }
+                    } catch (_) {
+                        if (useLive) {
+                            liveFailures++;
+                            if (liveFailures >= 2) useLive = false;
+                        }
+                    }
+
+                    if (attempts >= 50) {
+                        hideGifPlaceholderIfEmpty();
+                        hideLivePlaceholderIfEmpty();
+                        hideOriginalSkeletonsIfEmpty();
+                        clearInterval(extrasPollInterval);
+                    }
+                }, useLive ? 1300 : 3500);
+            };
+
+            // ================= MAIN RENDER =================
+            const renderContent = (imgUrl, originalUrls = [], gifUrl = null, options = {}) => {
+                const liveCompositeUrl = options.liveCompositeUrl || '';
+                const hasOriginals = Array.isArray(originalUrls) && originalUrls.length > 0;
+                if (!imgUrl && !hasOriginals && !gifUrl && !liveCompositeUrl) return;
+                const source = options.source || 'cloud';
+                if (options.animationMode) activeAnimationMode = options.animationMode;
+                activeCompositeImgUrl = imgUrl || '';
+
+                if (options.rawData) updateSessionMetadata(options.rawData);
+
+                // Rebuild Landscape Branded QR Card now that photo & event name are available
+                refreshBrandedQrCard(true);
+
+                if (spinner) spinner.style.display = 'none';
+                if (secPrint) secPrint.style.display = imgUrl ? 'flex' : 'none';
+
+                if (liveCompositeUrl) {
+                    renderSeparateLivePhotoCard(liveCompositeUrl);
+                } else if (activeAnimationMode === 'live_photo' || activeAnimationMode === 'both' || options.liveCompositePending) {
+                    showLivePhotoPendingCard();
+                } else {
+                    hideLivePlaceholderIfEmpty();
+                }
+
+                if (gifUrl) {
+                    renderGifSection(gifUrl);
+                } else if (activeAnimationMode === 'live_photo') {
+                    hideGifPlaceholderIfEmpty();
+                } else if (options.gifPending) {
+                    showGifPendingSection();
+                } else {
+                    hideGifPlaceholderIfEmpty();
+                }
+
+                if (Array.isArray(originalUrls) && originalUrls.length > 0) {
+                    renderOriginalsSection(originalUrls);
+                } else if (secOriginals && options.expectOriginals !== false) {
+                    secOriginals.style.display = 'flex';
+                }
+
+                if (imgUrl) {
+                    const optimizedUrl = optimizeDisplayImg(imgUrl, 1080);
+                let activeCompositeAttemptUrl = optimizedUrl;
+                const tempImg = new Image();
+                tempImg.src = activeCompositeAttemptUrl;
+                tempImg.onload = () => {
+                    if (printStage) printStage.classList.remove('is-loading');
+                    photoImg.src = activeCompositeAttemptUrl;
+                    photoImg.style.display = 'block';
+                    if (mainSkeleton) mainSkeleton.style.display = 'none';
+                    if (printTopBar) printTopBar.style.display = 'flex';
+                    if (downloadBtn) downloadBtn.disabled = false;
+
+                    const openPrintLightbox = () => openLightbox({
+                        kind: 'image',
+                        url: imgUrl,
+                        title: 'Desain Cetak',
+                        fallbackKind: 'composite',
+                        filename: `berkisah_photo_${Date.now()}.jpg`
+                    });
+
+                    if (printStage) {
+                        printStage.onclick = (e) => {
+                            if (e.target.closest('button')) return;
+                            openPrintLightbox();
+                        };
+                    }
+                    if (printZoomBtn) {
+                        printZoomBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            openPrintLightbox();
+                        };
+                    }
+                };
+
+                tempImg.onerror = async () => {
+                    if (activeCompositeAttemptUrl !== imgUrl && activeCompositeAttemptUrl.includes('wsrv.nl')) {
+                        activeCompositeAttemptUrl = imgUrl;
+                        tempImg.src = imgUrl;
+                        return;
+                    }
+                    if (source === 'booth-live' && !options.isFallbackRetry && sessionIdParam) {
+                        startVercelPolling();
+                        return;
+                    }
+                    if (spinner) {
+                        spinner.style.display = 'flex';
+                        const titleEl = document.getElementById('upload-status-title');
+                        const detailEl = document.getElementById('upload-status-detail');
+                        if (titleEl) titleEl.textContent = 'Gagal Memuat Foto';
+                        if (detailEl) detailEl.textContent = 'Silakan muat ulang halaman ini untuk mencoba kembali.';
+                    }
+                };
+
+                if (downloadBtn) {
+                    downloadBtn.onclick = async (e) => {
+                        e.stopPropagation();
+                        const span = downloadBtn.querySelector('span');
+                        const prev = span ? span.textContent : '';
+                        if (span) span.textContent = 'Menyimpan Foto...';
+                        downloadBtn.disabled = true;
+                        await downloadFileWithFallback(imgUrl, `berkisah_photo_${Date.now()}.jpg`, 'composite');
+                        setTimeout(() => {
+                            if (span) span.textContent = prev;
+                            downloadBtn.disabled = false;
+                        }, 900);
+                    };
+                }
+                } // end if (imgUrl)
+            };
+
+            // ================= POLLING ROUTERS =================
+            let vercelPollingStarted = false;
+            const startVercelPolling = () => {
+                if (vercelPollingStarted || !sessionIdParam) return;
+                vercelPollingStarted = true;
+
+                const statusTitle = document.getElementById('upload-status-title');
+                const statusDetail = document.getElementById('upload-status-detail');
+                if (statusTitle) statusTitle.textContent = 'Mencari Galeri...';
+                if (statusDetail) statusDetail.textContent = 'Sedang mengambil softfile sesi Anda.';
+
+                let pollCount = 0;
+                let pollInterval;
+                const doPoll = async () => {
+                    try {
+                        pollCount++;
+                        if (pollCount > 120) {
+                            if (pollInterval) clearInterval(pollInterval);
+                            if (statusTitle) statusTitle.textContent = 'Waktu Habis';
+                            if (statusDetail) statusDetail.textContent = 'Sesi foto tidak ditemukan. Silakan muat ulang halaman.';
+                            const sp = document.getElementById('status-spinner');
+                            if (sp) sp.style.display = 'none';
+                            return;
+                        }
+
+                        const res = await fetchSessionFromCloud(sessionIdParam);
+                        if (res.status === 200 && res.data) {
+                            if (pollInterval) clearInterval(pollInterval);
+                            const d = res.data;
+                            renderContent(d.compositeUrl, d.originalsUrls || [], d.gifUrl || null, {
+                                source: 'cloud',
+                                isFallbackRetry: true,
+                                liveCompositeUrl: d.liveCompositeUrl || '',
+                                animationMode: d.animationMode || 'gif',
+                                gifPending: (d.animationMode === 'gif' || d.animationMode === 'both') && !d.gifUrl,
+                                liveCompositePending: (d.animationMode === 'live_photo' || d.animationMode === 'both') && !d.liveCompositeUrl,
+                                rawData: d
+                            });
+                            if (!isSessionExtrasComplete(d)) {
+                                startExtrasFollowupPoll(sessionIdParam, false);
+                            } else {
+                                if (!d.gifUrl) hideGifPlaceholderIfEmpty();
+                                if (!d.liveCompositeUrl) hideLivePlaceholderIfEmpty();
+                            }
+                        } else if (res.status === 202) {
+                            if (statusTitle) statusTitle.textContent = 'Mengunggah Softfile...';
+                            if (statusDetail) statusDetail.textContent = 'Photobooth sedang menyelesaikan unggahan foto Anda.';
+                        } else if (res.status === 404 || res.status === 400) {
+                            if (pollInterval) clearInterval(pollInterval);
+                            if (statusTitle) statusTitle.textContent = 'Sesi Tidak Ditemukan';
+                            if (statusDetail) statusDetail.textContent = 'Tautan sesi foto tidak ditemukan atau sudah tidak tersedia.';
+                            const sp = document.getElementById('status-spinner');
+                            if (sp) sp.style.display = 'none';
+                        }
+                    } catch (_) {}
+                };
+
+                doPoll();
+                pollInterval = setInterval(doPoll, 3500);
+            };
+
+            const tryLiveBoothThenFallback = async () => {
+                const statusTitle = document.getElementById('upload-status-title');
+                const statusDetail = document.getElementById('upload-status-detail');
+                if (statusTitle) statusTitle.textContent = 'Membuka Galeri...';
+                if (statusDetail) statusDetail.textContent = 'Menghubungkan ke server photobooth.';
+
+                for (let attempt = 0; attempt < 6; attempt++) {
+                    try {
+                        const r = await fetchWithTimeout(
+                            `${liveBoothOrigin}/api/local-session?id=${encodeURIComponent(sessionIdParam)}`,
+                            attempt === 0 ? 3200 : 2200
+                        );
+                        if (r.status === 200) {
+                            const payload = await r.json();
+                            if (payload && payload.success && payload.data && (
+                                payload.data.compositeUrl ||
+                                (Array.isArray(payload.data.originalsUrls) && payload.data.originalsUrls.length > 0) ||
+                                payload.data.gifUrl ||
+                                payload.data.liveCompositeUrl
+                            )) {
+                                const d = payload.data;
+                                renderContent(d.compositeUrl, d.originalsUrls || [], d.gifUrl || null, {
+                                    source: 'booth-live',
+                                    liveCompositeUrl: d.liveCompositeUrl || '',
+                                    animationMode: d.animationMode || 'gif',
+                                    gifPending: Boolean(d.gifPending),
+                                    liveCompositePending: Boolean(d.liveCompositePending),
+                                    expectOriginals: (d.originalsUrls || []).length > 0,
+                                    rawData: d
+                                });
+                                if ((!d.gifUrl && d.gifPending) || d.liveCompositePending) {
+                                    startExtrasFollowupPoll(sessionIdParam, true);
+                                } else {
+                                    if (!d.gifUrl) hideGifPlaceholderIfEmpty();
+                                    if (!d.liveCompositeUrl) hideLivePlaceholderIfEmpty();
+                                }
+                                if (!d.originalsUrls || d.originalsUrls.length === 0) {
+                                    hideOriginalSkeletonsIfEmpty();
+                                }
+                                return;
+                            }
+                        } else if (r.status === 202) {
+                            if (statusTitle) statusTitle.textContent = 'Menyiapkan Foto...';
+                            if (statusDetail) statusDetail.textContent = 'Photobooth sedang menyelesaikan desain cetak Anda.';
+                            await new Promise((res) => setTimeout(res, 650));
+                            continue;
+                        }
+                        break;
+                    } catch (_) {
+                        break;
+                    }
+                }
+                startVercelPolling();
+            };
+
+            // ================= LANDSCAPE BRANDED QR CARD (1800x1200) =================
+            let cachedQrBlob = null;
+            let cachedQrDataUrl = '';
+            let lastBuiltQrSignature = '';
+            let qrBuildRunId = 0;
+            let qrButtonsBound = false;
+            let qrFallbackTimer = null;
+
+            if (!sessionIdParam) applyEventDisplaySettings();
+
+            const currentBasePath = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}`;
+            const qrShareUrl = sessionIdParam
+                ? `${currentBasePath}view.html?id=${encodeURIComponent(sessionIdParam)}`
+                : window.location.href;
+            const qrDownloadFilename = `berkisah_qr_${(sessionIdParam || Date.now()).toString().replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+
+            const drawRoundedRectPath = (ctx, x, y, w, h, r) => {
+                const radius = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.arcTo(x + w, y, x + w, y + h, radius);
+                ctx.arcTo(x + w, y + h, x, y + h, radius);
+                ctx.arcTo(x, y + h, x, y, radius);
+                ctx.arcTo(x, y, x + w, y, radius);
+                ctx.closePath();
+            };
+
+            const loadCorsImage = (src) => new Promise((resolve) => {
+                if (!src) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                const timer = setTimeout(() => resolve(null), 9000);
+                img.onload = () => {
+                    clearTimeout(timer);
+                    resolve(img.naturalWidth > 0 ? img : null);
+                };
+                img.onerror = () => {
+                    clearTimeout(timer);
+                    resolve(null);
+                };
+                img.src = src;
+            });
+
+            const loadTemplatePhotoForCanvas = async (rawUrl) => {
+                if (!rawUrl) return null;
+                if (rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) {
+                    return await loadCorsImage(rawUrl);
+                }
+
+                // 1. Live booth server supports CORS directly; load via fetch -> blob for zero canvas taint
+                if (isLiveBoothUrl(rawUrl)) {
+                    try {
+                        const sep = rawUrl.includes('?') ? '&' : '?';
+                        const res = await fetchWithTimeout(`${rawUrl}${sep}w=1080`, 4000);
+                        if (res.ok) {
+                            const blob = await res.blob();
+                            const blobUrl = URL.createObjectURL(blob);
+                            const img = await loadCorsImage(blobUrl);
+                            setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+                            if (img) return img;
+                        }
+                    } catch (_) {}
+                }
+
+                // 2. CORS-guaranteed image proxies + direct fallback
+                const stripped = rawUrl.replace(/^https?:\/\//i, '');
+                const candidates = [
+                    `https://wsrv.nl/?url=${encodeURIComponent(rawUrl)}&w=1080&output=jpg&q=92`,
+                    `https://images.weserv.nl/?url=${encodeURIComponent(stripped)}&w=1080&output=jpg&q=92`,
+                    rawUrl
+                ];
+                for (const url of candidates) {
+                    const img = await loadCorsImage(url);
+                    if (img) return img;
+                }
+                return null;
+            };
+
+            const drawSocialBadgeIcon = (ctx, type, cx, cy) => {
+                const size = 40;
+                const x = cx - size / 2;
+                const y = cy - size / 2;
+
+                ctx.save();
+                if (type === 'wa') {
+                    ctx.fillStyle = '#e7f8ed';
+                    drawRoundedRectPath(ctx, x, y, size, size, 11);
+                    ctx.fill();
+                    ctx.strokeStyle = '#16a34a';
+                    ctx.lineWidth = 2.6;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    // Clean phone handset silhouette
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 10.5, 0.85 * Math.PI, 2.35 * Math.PI);
+                    ctx.stroke();
+                    ctx.fillStyle = '#16a34a';
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 8, cy + 7.5);
+                    ctx.lineTo(cx - 10.5, cy + 12.5);
+                    ctx.lineTo(cx - 4, cy + 10);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(cx - 3.2, cy - 3.2, 2, 0, Math.PI * 2);
+                    ctx.arc(cx + 3.2, cy + 3.2, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 3.2, cy - 3.2);
+                    ctx.quadraticCurveTo(cx - 2.5, cy + 2.5, cx + 3.2, cy + 3.2);
+                    ctx.stroke();
+                } else if (type === 'ig') {
+                    ctx.fillStyle = '#fcebf4';
+                    drawRoundedRectPath(ctx, x, y, size, size, 11);
+                    ctx.fill();
+                    ctx.strokeStyle = '#c8236d';
+                    ctx.lineWidth = 2.5;
+                    drawRoundedRectPath(ctx, cx - 10, cy - 10, 20, 20, 6);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 4.6, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.fillStyle = '#c8236d';
+                    ctx.beginPath();
+                    ctx.arc(cx + 5.6, cy - 5.6, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (type === 'tt') {
+                    ctx.fillStyle = '#efece9';
+                    drawRoundedRectPath(ctx, x, y, size, size, 11);
+                    ctx.fill();
+                    ctx.strokeStyle = '#1c1615';
+                    ctx.lineWidth = 2.7;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    // Music note TikTok glyph
+                    ctx.beginPath();
+                    ctx.arc(cx - 2.5, cy + 5.2, 4.4, 0, Math.PI * 1.5);
+                    ctx.moveTo(cx + 1.9, cy + 5.2);
+                    ctx.lineTo(cx + 1.9, cy - 9.5);
+                    ctx.quadraticCurveTo(cx + 2.4, cy - 3.5, cx + 8.5, cy - 3);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            };
+
+            const buildBrandedQrCard = async (targetUrl, compositeUrl = '', eventTitle = '', settings = activeEventSettings) => {
+                if (typeof qrcode !== 'function') return null;
+
+                const qr = qrcode(0, 'M');
+                qr.addData(targetUrl);
+                qr.make();
+                const moduleCount = qr.getModuleCount();
+
+                // Landscape 4R / 3:2 print-ready resolution
+                const width = 1800;
+                const height = 1200;
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                // Warm ivory studio background
+                ctx.fillStyle = '#fffbf1';
+                ctx.fillRect(0, 0, width, height);
+
+                // Double print-safe frame border
+                ctx.strokeStyle = 'rgba(110, 17, 23, 0.17)';
+                ctx.lineWidth = 4;
+                drawRoundedRectPath(ctx, 44, 44, width - 88, height - 88, 36);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(202, 166, 86, 0.45)';
+                ctx.lineWidth = 2;
+                drawRoundedRectPath(ctx, 60, 60, width - 120, height - 120, 26);
+                ctx.stroke();
+
+                const logoMode = settings.logoMode || 'default';
+                const logoSource = logoMode === 'custom' ? settings.logoUrl : './assets/logo_berkisah.png';
+
+                // Load the selected logo and template photo in parallel
+                const [logoImg, photoPreviewImg] = await Promise.all([
+                    logoMode === 'hidden' || !logoSource ? Promise.resolve(null) : loadCorsImage(logoSource),
+                    loadTemplatePhotoForCanvas(compositeUrl)
+                ]);
+                const resolvedLogoImg = logoMode === 'custom' && (!logoImg || logoImg.naturalWidth < 1)
+                    ? await loadCorsImage('./assets/logo_berkisah.png')
+                    : logoImg;
+
+                // ===== TOP HEADER: EVENT LOGO + NAMA EVENT =====
+                if (logoMode !== 'hidden' && resolvedLogoImg && resolvedLogoImg.naturalWidth > 0) {
+                    const maxLogoW = 350;
+                    const maxLogoH = 92;
+                    const ratio = Math.min(maxLogoW / resolvedLogoImg.naturalWidth, maxLogoH / resolvedLogoImg.naturalHeight);
+                    const drawW = Math.round(resolvedLogoImg.naturalWidth * ratio);
+                    const drawH = Math.round(resolvedLogoImg.naturalHeight * ratio);
+                    const logoX = Math.round((width - drawW) / 2);
+                    const logoY = Math.round(86 + (maxLogoH - drawH) / 2);
+                    ctx.drawImage(resolvedLogoImg, logoX, logoY, drawW, drawH);
+                } else if (logoMode === 'default') {
+                    ctx.fillStyle = '#6e1117';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = '700 66px "Playfair Display", Georgia, serif';
+                    ctx.fillText('berkisah.', width / 2, 122);
+                    ctx.font = '600 18px "Plus Jakarta Sans", Arial, sans-serif';
+                    ctx.fillText('PHOTOBOOTH', width / 2, 162);
+                }
+
+                const cleanEventTitle = String(eventTitle || '').trim();
+                const displayEventHeading = cleanEventTitle
+                    ? cleanEventTitle.toUpperCase()
+                    : 'GALERI SOFTFILE PHOTOBOOTH';
+                const headingY = logoMode === 'hidden' ? 132 : 212;
+                ctx.fillStyle = '#6e1117';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                let eventFontSize = 34;
+                while (eventFontSize > 22) {
+                    ctx.font = `700 ${eventFontSize}px "Playfair Display", Georgia, serif`;
+                    if (ctx.measureText(displayEventHeading).width <= 1480) break;
+                    eventFontSize -= 2;
+                }
+                ctx.fillText(displayEventHeading, width / 2, headingY);
+
+                // Top divider
+                ctx.strokeStyle = 'rgba(110, 17, 23, 0.13)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                const headerDividerY = logoMode === 'hidden' ? 168 : 248;
+                ctx.moveTo(130, headerDividerY);
+                ctx.lineTo(width - 130, headerDividerY);
+                ctx.stroke();
+
+                // ===== MIDDLE LEFT: TAMPILAN TEMPLATE FOTO =====
+                const leftX = 110;
+                const leftY = 278;
+                const leftW = 760;
+                const leftH = 716;
+
+                ctx.save();
+                ctx.fillStyle = '#f5efe6';
+                drawRoundedRectPath(ctx, leftX, leftY, leftW, leftH, 26);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(110, 17, 23, 0.10)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+
+                if (photoPreviewImg && photoPreviewImg.naturalWidth > 0) {
+                    const pad = 28;
+                    const maxW = leftW - pad * 2;
+                    const maxH = leftH - pad * 2;
+                    const scale = Math.min(maxW / photoPreviewImg.naturalWidth, maxH / photoPreviewImg.naturalHeight);
+                    const drawW = Math.round(photoPreviewImg.naturalWidth * scale);
+                    const drawH = Math.round(photoPreviewImg.naturalHeight * scale);
+                    const drawX = Math.round(leftX + (leftW - drawW) / 2);
+                    const drawY = Math.round(leftY + (leftH - drawH) / 2);
+
+                    ctx.save();
+                    ctx.shadowColor = 'rgba(30, 24, 23, 0.18)';
+                    ctx.shadowBlur = 28;
+                    ctx.shadowOffsetY = 10;
+                    ctx.fillStyle = '#ffffff';
+                    drawRoundedRectPath(ctx, drawX - 8, drawY - 8, drawW + 16, drawH + 16, 16);
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    drawRoundedRectPath(ctx, drawX, drawY, drawW, drawH, 10);
+                    ctx.clip();
+                    ctx.drawImage(photoPreviewImg, drawX, drawY, drawW, drawH);
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = 'rgba(30, 24, 23, 0.45)';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = '600 24px "Plus Jakarta Sans", Arial, sans-serif';
+                    ctx.fillText('Desain Cetak Berkisah', leftX + leftW / 2, leftY + leftH / 2);
+                }
+
+                // Subtle vertical center divider
+                ctx.strokeStyle = 'rgba(110, 17, 23, 0.10)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(900, 316);
+                ctx.lineTo(900, 956);
+                ctx.stroke();
+
+                // ===== MIDDLE RIGHT: QR CODE =====
+                const rightCenterX = 1310;
+                const qrCardSize = 548;
+                const qrCardX = Math.round(rightCenterX - qrCardSize / 2);
+                const qrCardY = 294;
+
+                ctx.save();
+                ctx.shadowColor = 'rgba(28, 22, 21, 0.12)';
+                ctx.shadowBlur = 30;
+                ctx.shadowOffsetY = 10;
+                ctx.fillStyle = '#ffffff';
+                drawRoundedRectPath(ctx, qrCardX, qrCardY, qrCardSize, qrCardSize, 30);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.strokeStyle = 'rgba(110, 17, 23, 0.13)';
+                ctx.lineWidth = 3;
+                drawRoundedRectPath(ctx, qrCardX, qrCardY, qrCardSize, qrCardSize, 30);
+                ctx.stroke();
+
+                const quietZone = 40;
+                const qrDrawArea = qrCardSize - quietZone * 2;
+                const cellSize = Math.floor(qrDrawArea / moduleCount);
+                const actualQrSize = cellSize * moduleCount;
+                const qrOffsetX = qrCardX + Math.floor((qrCardSize - actualQrSize) / 2);
+                const qrOffsetY = qrCardY + Math.floor((qrCardSize - actualQrSize) / 2);
+
+                ctx.fillStyle = '#1c1615';
+                for (let row = 0; row < moduleCount; row++) {
+                    for (let col = 0; col < moduleCount; col++) {
+                        if (qr.isDark(row, col)) {
+                            ctx.fillRect(qrOffsetX + col * cellSize, qrOffsetY + row * cellSize, cellSize, cellSize);
+                        }
+                    }
+                }
+
+                ctx.fillStyle = '#6e1117';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '700 25px "Plus Jakarta Sans", Arial, sans-serif';
+                ctx.fillText('SCAN QR UNTUK UNDUH SOFTFILE', rightCenterX, 898);
+
+                ctx.fillStyle = 'rgba(28, 22, 21, 0.58)';
+                ctx.font = '500 19px "Plus Jakarta Sans", Arial, sans-serif';
+                ctx.fillText('Foto HD  •  Live Photo  •  GIF  •  Foto Asli', rightCenterX, 938);
+
+                // ===== BOTTOM BAR: CONTACT LINKS =====
+                if (settings.showContact !== false) {
+                    ctx.strokeStyle = 'rgba(110, 17, 23, 0.13)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(130, 1020);
+                    ctx.lineTo(width - 130, 1020);
+                    ctx.stroke();
+
+                    const socials = [
+                        { type: 'wa', text: '+62 895-6226-79939' },
+                        { type: 'ig', text: '@berkisah_photobooth' },
+                        { type: 'tt', text: '@berkisah_photobooth' }
+                    ];
+                    ctx.font = '600 24px "Plus Jakarta Sans", Arial, sans-serif';
+                    const iconSize = 40;
+                    const iconGap = 14;
+                    const itemGap = 72;
+                    const itemWidths = socials.map((s) => iconSize + iconGap + ctx.measureText(s.text).width);
+                    const totalRowW = itemWidths.reduce((a, b) => a + b, 0) + itemGap * (socials.length - 1);
+                    let cursorX = Math.round((width - totalRowW) / 2);
+                    const socialY = 1076;
+
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    socials.forEach((s, idx) => {
+                        drawSocialBadgeIcon(ctx, s.type, cursorX + iconSize / 2, socialY);
+                        ctx.fillStyle = '#2d2523';
+                        ctx.font = '600 24px "Plus Jakarta Sans", Arial, sans-serif';
+                        ctx.fillText(s.text, cursorX + iconSize + iconGap, socialY + 1);
+                        cursorX += itemWidths[idx] + itemGap;
+                    });
+                }
+
+                const dataUrl = canvas.toDataURL('image/png');
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                return { dataUrl, blob };
+            };
+
+            const triggerQrDownload = (isManual = true) => {
+                if (!cachedQrBlob && !cachedQrDataUrl) return false;
+                try {
+                    const href = cachedQrBlob ? URL.createObjectURL(cachedQrBlob) : cachedQrDataUrl;
+                    const a = document.createElement('a');
+                    a.href = href;
+                    a.download = qrDownloadFilename;
+                    a.style.display = 'none';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    if (cachedQrBlob) setTimeout(() => URL.revokeObjectURL(href), 4000);
+                    const statusEl = document.getElementById('qr-share-status');
+                    if (statusEl) {
+                        statusEl.textContent = isManual
+                            ? 'Kartu QR Code berhasil diunduh.'
+                            : 'Kartu QR Code otomatis diunduh.';
+                    }
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            };
+
+            const bindQrButtonsOnce = () => {
+                if (qrButtonsBound) return;
+                qrButtonsBound = true;
+                const qrFrame = document.getElementById('qr-card-frame');
+                const downloadQrBtn = document.getElementById('download-qr-btn');
+                const headerDownloadQrBtn = document.getElementById('header-download-qr-btn');
+                const copyLinkBtn = document.getElementById('copy-link-btn');
+
+                if (qrFrame) {
+                    qrFrame.onclick = () => {
+                        if (!cachedQrDataUrl) return;
+                        openLightbox({
+                            kind: 'image',
+                            url: cachedQrDataUrl,
+                            title: 'Kartu QR Code Berkisah',
+                            fallbackKind: 'qr',
+                            filename: qrDownloadFilename
+                        });
+                    };
+                }
+
+                const handleManualDownload = () => {
+                    [downloadQrBtn, headerDownloadQrBtn].filter(Boolean).forEach((btn) => {
+                        const span = btn.querySelector('span');
+                        if (span) span.textContent = 'Mengunduh...';
+                    });
+                    triggerQrDownload(true);
+                    setTimeout(() => {
+                        if (downloadQrBtn) {
+                            const s = downloadQrBtn.querySelector('span');
+                            if (s) s.textContent = 'Unduh QR';
+                        }
+                        if (headerDownloadQrBtn) {
+                            const s = headerDownloadQrBtn.querySelector('span');
+                            if (s) s.textContent = 'Unduh QR';
+                        }
+                    }, 1000);
+                };
+
+                if (downloadQrBtn) downloadQrBtn.onclick = handleManualDownload;
+                if (headerDownloadQrBtn) headerDownloadQrBtn.onclick = handleManualDownload;
+
+                if (copyLinkBtn) {
+                    copyLinkBtn.onclick = async () => {
+                        const span = copyLinkBtn.querySelector('span');
+                        try {
+                            await navigator.clipboard.writeText(qrShareUrl);
+                        } catch (_) {
+                            const tmp = document.createElement('input');
+                            tmp.value = qrShareUrl;
+                            document.body.appendChild(tmp);
+                            tmp.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(tmp);
+                        }
+                        if (span) span.textContent = 'Tersalin';
+                        setTimeout(() => {
+                            if (span) span.textContent = 'Salin Link';
+                        }, 1600);
+                    };
+                }
+            };
+
+            const refreshBrandedQrCard = async (allowAutoDownload = false) => {
+                if (!sessionIdParam && !imgUrlParam) return;
+                if (sessionIdParam && !eventSettingsLoaded) return;
+                if (activeEventSettings.showQr === false) {
+                    const hiddenSection = document.getElementById('qr-share-section');
+                    if (hiddenSection) hiddenSection.style.display = 'none';
+                    return;
+                }
+                const sig = `${activeCompositeImgUrl}|${activeEventName}|${JSON.stringify(activeEventSettings)}`;
+                if (sig === lastBuiltQrSignature && cachedQrDataUrl) return;
+
+                if (qrFallbackTimer) {
+                    clearTimeout(qrFallbackTimer);
+                    qrFallbackTimer = null;
+                }
+
+                const runId = ++qrBuildRunId;
+                const qrSection = document.getElementById('qr-share-section');
+                const qrPreview = document.getElementById('qr-card-preview');
+                const headerDownloadQrBtn = document.getElementById('header-download-qr-btn');
+
+                try {
+                    if (document.fonts && document.fonts.ready) {
+                        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 800))]);
+                    }
+                    const built = await buildBrandedQrCard(qrShareUrl, activeCompositeImgUrl, activeEventName, activeEventSettings);
+                    if (!built || runId !== qrBuildRunId) return;
+
+                    cachedQrDataUrl = built.dataUrl;
+                    cachedQrBlob = built.blob;
+                    lastBuiltQrSignature = sig;
+
+                    if (qrPreview) qrPreview.src = cachedQrDataUrl;
+                    if (qrSection) qrSection.style.display = activeEventSettings.showQr ? 'block' : 'none';
+                    if (headerDownloadQrBtn) headerDownloadQrBtn.style.display = 'inline-flex';
+                    bindQrButtonsOnce();
+
+                    if (allowAutoDownload) {
+                        const autoDlDisabled = urlParams.get('autodownload') === '0';
+                        const autoDlKey = `berkisah_qr_autodl_${sessionIdParam || qrShareUrl}`;
+                        let alreadyAutoDownloaded = false;
+                        try { alreadyAutoDownloaded = sessionStorage.getItem(autoDlKey) === '1'; } catch (_) {}
+
+                        if (activeEventSettings.autoDownloadQr && !autoDlDisabled && !alreadyAutoDownloaded) {
+                            try { sessionStorage.setItem(autoDlKey, '1'); } catch (_) {}
+                            setTimeout(() => triggerQrDownload(false), 350);
+                        }
+                    }
+                } catch (err) {
+                    console.error('Branded QR generation failed:', err);
+                }
+            };
+
+            // Fallback: if session takes >4.5s to respond, still render QR card cleanly
+            qrFallbackTimer = setTimeout(() => {
+                if (!cachedQrDataUrl) refreshBrandedQrCard(false);
+            }, 4500);
+
+            // Main Entry Router
+            if (sessionIdParam) {
+                if (liveBoothOrigin) {
+                    tryLiveBoothThenFallback();
+                } else {
+                    startVercelPolling();
+                }
+            } else if (imgUrlParam) {
+                const origsParam = urlParams.get('origs');
+                let originalUrls = [];
+                if (origsParam) {
+                    originalUrls = origsParam.split(',').filter(Boolean);
+                } else {
+                    const count = parseInt(urlParams.get('count'), 10) || 0;
+                    for (let i = 1; i <= count; i++) {
+                        originalUrls.push(imgUrlParam.replace('.jpg', `_orig_${i}.jpg`));
+                    }
+                }
+                const gifUrlParam = urlParams.get('gifUrl');
+                const hasGif = urlParams.get('gif') === 'true' || Boolean(gifUrlParam);
+                const resolvedGifUrl = hasGif ? (gifUrlParam || imgUrlParam.replace('.jpg', '.gif')) : null;
+
+                renderContent(imgUrlParam, originalUrls, resolvedGifUrl, {
+                    animationMode: resolvedGifUrl ? 'gif' : 'none',
+                    expectOriginals: originalUrls.length > 0
+                });
+            } else {
+                const titleEl = document.getElementById('upload-status-title');
+                const detailEl = document.getElementById('upload-status-detail');
+                const sp = document.getElementById('status-spinner');
+                if (sp) sp.style.display = 'none';
+                if (titleEl) titleEl.textContent = 'Tautan Tidak Valid';
+                if (detailEl) detailEl.textContent = 'Silakan pindai ulang QR Code dari photobooth Berkisah.';
+            }
+        });
+    </script>
+</body>
+</html>

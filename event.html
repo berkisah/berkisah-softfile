@@ -1,0 +1,2193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Photos - Berkisah</title>
+  <link rel="stylesheet" href="/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <script src="./assets/jszip.min.js"></script>
+  <script src="./assets/FileSaver.min.js"></script>
+  <script>
+    if (typeof JSZip === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"><\/script>');
+    }
+    if (typeof saveAs === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"><\/script>');
+    }
+  </script>
+  <style>
+    :root {
+      --primary: #640d0d;
+      --bg-color: #fbf9f4;
+      --card-bg: #ffffff;
+      --text-main: #333333;
+      --text-muted: #777777;
+      --border-color: rgba(100, 13, 13, 0.08);
+      --shadow-sm: 0 4px 12px rgba(100, 13, 13, 0.04);
+      --shadow-md: 0 12px 24px rgba(100, 13, 13, 0.08);
+      --transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: 'Outfit', sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header Styles */
+    .event-hero {
+      padding: 60px 24px 40px;
+      text-align: center;
+      position: relative;
+      z-index: 10;
+      border-bottom: 1px solid var(--border-color);
+      background: linear-gradient(to bottom, rgba(255,255,255,0.8), rgba(255,255,255,0));
+    }
+
+    .brand-logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      color: var(--primary);
+      text-transform: lowercase;
+      letter-spacing: 1px;
+      margin-bottom: 24px;
+      display: inline-block;
+      font-style: italic;
+      opacity: 0.8;
+    }
+
+    .event-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      color: var(--primary);
+      margin: 0 0 12px 0;
+      line-height: 1.1;
+      font-weight: 700;
+    }
+
+    .event-subtitle {
+      font-size: 1rem;
+      color: var(--text-muted);
+      font-weight: 400;
+      letter-spacing: 0.05rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Grid Layout */
+    .event-container {
+      width: min(1200px, 100%);
+      margin: 0 auto;
+      padding: 40px 24px;
+      flex: 1;
+      position: relative;
+      z-index: 2;
+    }
+
+    .session-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 28px;
+    }
+
+    /* Card Design */
+    .session-card {
+      background: var(--card-bg);
+      border-radius: 16px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transform: translateZ(0); /* Hardware acceleration */
+    }
+
+    .session-card:hover {
+      transform: translateY(-8px);
+      box-shadow: var(--shadow-md);
+      border-color: rgba(100, 13, 13, 0.2);
+    }
+
+    .image-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2/3;
+      overflow: hidden;
+      background-color: #f0e9df;
+    }
+
+    
+    /* Skeleton Loader */
+    .skeleton-card {
+      background: var(--card-bg);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+    }
+    .skeleton-img {
+      width: 100%;
+      aspect-ratio: 2/3;
+      background: linear-gradient(90deg, #f0e9df 25%, #e8decb 50%, #f0e9df 75%);
+      background-size: 200% 100%;
+      animation: loadingAnim 1.5s infinite;
+    }
+    .skeleton-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .skeleton-line {
+      height: 12px;
+      background: linear-gradient(90deg, #f0e9df 25%, #e8decb 50%, #f0e9df 75%);
+      background-size: 200% 100%;
+      animation: loadingAnim 1.5s infinite;
+      border-radius: 4px;
+    }
+    .skeleton-line.short { width: 50%; }
+    @keyframes loadingAnim {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Lazy load smooth fade */
+    .session-card img {
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease, opacity 0.5s ease;
+      display: block;
+    }
+    .session-card img.loaded {
+      opacity: 1;
+    }
+
+
+    .session-card:hover img {
+      transform: scale(1.05);
+      filter: brightness(1.05);
+    }
+
+    .card-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: var(--card-bg);
+      position: relative;
+      z-index: 2;
+    }
+
+    .session-date {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05rem;
+    }
+
+    .session-id {
+      font-size: 0.9rem;
+      color: var(--primary);
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .view-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--primary);
+      padding: 10px 20px;
+      border-radius: 30px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: var(--transition);
+      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .session-card:hover .view-btn {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Modal Styles */
+    .session-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(30, 4, 4, 0.95);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      overflow-y: auto;
+      padding: 40px 20px;
+      box-sizing: border-box;
+    }
+    .session-modal.show {
+      display: block;
+      opacity: 1;
+    }
+    .modal-close {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-size: 24px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1010;
+      transition: all 0.2s;
+    }
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: scale(1.05);
+    }
+    .modal-content-area {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-height: 100%;
+    }
+    .modal-loading {
+      text-align: center;
+      color: #fff;
+      font-size: 1.2rem;
+      padding: 100px 0;
+    }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 24px;
+      width: 100%;
+    }
+    .modal-item {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 12px;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.2);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-item-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      background-color: #f7f3e8;
+    }
+    .modal-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .modal-item.featured {
+      grid-column: span 7;
+      grid-row: span 2;
+    }
+    .modal-item.featured .modal-item-wrapper {
+      aspect-ratio: 2/3;
+    }
+    .modal-item.featured img {
+      object-fit: contain;
+    }
+    .modal-item.gif {
+      grid-column: span 5;
+    }
+    .modal-item.gif .modal-item-wrapper {
+      aspect-ratio: 1/1;
+    }
+    .modal-item.live {
+      grid-column: span 5;
+    }
+    .modal-item.live .modal-item-wrapper {
+      aspect-ratio: 1/1;
+    }
+    .modal-item.live video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background-color: #f7f3e8;
+    }
+    .modal-media-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 4;
+      background: rgba(100, 13, 13, 0.88);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+    .modal-play-toggle {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 4;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(100, 13, 13, 0.14);
+      color: var(--primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.16);
+      transition: transform 0.2s, background 0.2s;
+    }
+    .modal-play-toggle:hover {
+      transform: scale(1.06);
+      background: #ffffff;
+    }
+    .modal-play-toggle svg {
+      width: 15px;
+      height: 15px;
+    }
+    .modal-item.original {
+      grid-column: span 4;
+    }
+    .modal-item.original.orig-cols-2 {
+      grid-column: span 6;
+    }
+    .modal-item.original.orig-cols-4 {
+      grid-column: span 3;
+    }
+    .modal-item.original.first-orig {
+      grid-column: span 5;
+    }
+    .modal-item.original .modal-item-wrapper {
+      aspect-ratio: 1/1;
+    }
+    .modal-btn {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      white-space: nowrap;
+      opacity: 1;
+      transition: all 0.3s;
+    }
+    .modal-btn:hover {
+      transform: translateX(-50%) scale(1.05);
+      background: #8b1212;
+    }
+
+    /* States */
+    .empty-state {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      grid-column: 1 / -1;
+    }
+
+    /* Loader */
+    .loader-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 40px 0;
+      width: 100%;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(100, 13, 13, 0.1);
+      border-radius: 50%;
+      border-top-color: var(--primary);
+      animation: spin 1s cubic-bezier(0.6, 0.2, 0.4, 0.8) infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Background pattern */
+    .stars-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    
+    .star {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: var(--primary);
+      border-radius: 50%;
+      opacity: 0.1;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .session-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .modal-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .modal-item.featured, 
+      .modal-item.live,
+      .modal-item.gif, 
+      .modal-item.original,
+      .modal-item.original.orig-cols-2,
+      .modal-item.original.orig-cols-4,
+      .modal-item.original.first-orig {
+        grid-column: 1 / -1;
+        grid-row: auto;
+      }
+      .modal-item.live .modal-item-wrapper {
+        aspect-ratio: 2/3;
+      }
+      .modal-btn {
+        bottom: 10px;
+        padding: 6px 12px;
+        font-size: 0.7rem;
+      }
+      .session-modal {
+        padding: 60px 12px 20px;
+      }
+
+      .event-hero {
+        padding: 40px 20px 30px;
+      }
+      .event-container {
+        padding: 24px 16px;
+      }
+      .session-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+      }
+      .session-card:hover {
+        transform: translateY(-4px);
+      }
+      .view-btn {
+        display: none;
+      }
+      .card-content {
+        padding: 12px;
+      }
+      .session-id {
+        font-size: 0.85rem;
+      }
+      .session-date {
+        font-size: 0.7rem;
+      }
+    }
+
+    /* Hero Download Actions */
+    .hero-actions {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .btn-download-all {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #640d0d 0%, #8b1212 100%);
+      color: #ffffff;
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      padding: 14px 32px;
+      border-radius: 50px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.05rem;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(100, 13, 13, 0.25), 0 2px 6px rgba(0, 0, 0, 0.08);
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      text-decoration: none;
+      position: relative;
+      overflow: hidden;
+      font-family: inherit;
+    }
+
+    .btn-download-all::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -60%;
+      width: 40%;
+      height: 200%;
+      background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.25) 50%, rgba(255,255,255,0) 100%);
+      transform: rotate(25deg);
+      animation: shimmerBtn 4s infinite ease-in-out;
+      pointer-events: none;
+    }
+
+    @keyframes shimmerBtn {
+      0% { left: -60%; }
+      30%, 100% { left: 160%; }
+    }
+
+    .btn-download-all:hover {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 14px 32px rgba(100, 13, 13, 0.35), 0 4px 10px rgba(0, 0, 0, 0.12);
+      border-color: rgba(212, 175, 55, 0.8);
+      background: linear-gradient(135deg, #781010 0%, #9e1515 100%);
+    }
+
+    .btn-download-all:active {
+      transform: translateY(-1px) scale(0.99);
+    }
+
+    .btn-download-all .btn-icon {
+      width: 20px;
+      height: 20px;
+      stroke-width: 2.3;
+      transition: transform 0.3s ease;
+    }
+
+    .btn-download-all:hover .btn-icon {
+      transform: translateY(2px);
+    }
+
+    .hero-actions-hint {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .badge-tag {
+      background: rgba(100, 13, 13, 0.07);
+      color: var(--primary);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.75rem;
+      letter-spacing: 0.02rem;
+      border: 1px solid rgba(100, 13, 13, 0.1);
+    }
+
+    .session-count-text {
+      font-weight: 500;
+      color: #666;
+    }
+
+    /* Modal for ZIP Download */
+    .zip-modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(20, 3, 3, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      box-sizing: border-box;
+      opacity: 0;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .zip-modal-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .zip-modal-card {
+      background: #ffffff;
+      border-radius: 28px;
+      max-width: 520px;
+      width: 100%;
+      padding: 32px;
+      box-sizing: border-box;
+      position: relative;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(100, 13, 13, 0.1);
+      border: 1px solid rgba(100, 13, 13, 0.08);
+      transform: scale(0.95);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 90vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .zip-modal-overlay.show .zip-modal-card {
+      transform: scale(1);
+    }
+
+    .zip-modal-header {
+      text-align: center;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    .zip-modal-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(100, 13, 13, 0.08), rgba(212, 175, 55, 0.2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      color: var(--primary);
+    }
+
+    .zip-modal-icon svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .zip-modal-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      color: var(--primary);
+      margin: 0 0 6px;
+      font-weight: 700;
+    }
+
+    .zip-modal-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .zip-modal-close {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #f0ebe4;
+      border: none;
+      color: #555;
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      z-index: 10;
+    }
+
+    .zip-modal-close:hover {
+      background: #e2dbcf;
+      color: var(--primary);
+      transform: scale(1.05);
+    }
+
+    .zip-details-box {
+      background: #fbf9f4;
+      border: 1px solid rgba(100, 13, 13, 0.08);
+      border-radius: 18px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .zip-details-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05rem;
+    }
+
+    .zip-feature-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--text-main);
+    }
+
+    .zip-feature-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .zip-feature-icon {
+      font-size: 1.1rem;
+    }
+
+    .zip-batch-box {
+      margin-bottom: 20px;
+    }
+
+    .zip-batch-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04rem;
+    }
+
+    .zip-batch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .zip-batch-btn {
+      background: #ffffff;
+      border: 1px solid rgba(100, 13, 13, 0.15);
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--primary);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .zip-batch-btn:hover {
+      background: rgba(100, 13, 13, 0.06);
+      border-color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    .zip-modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-zip-primary {
+      background: linear-gradient(135deg, #640d0d 0%, #8b1212 100%);
+      color: #fff;
+      border: none;
+      padding: 14px 24px;
+      border-radius: 40px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(100, 13, 13, 0.25);
+      transition: all 0.25s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+
+    .btn-zip-primary:hover {
+      background: linear-gradient(135deg, #781010 0%, #9e1515 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(100, 13, 13, 0.35);
+    }
+
+    .btn-zip-secondary {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      padding: 10px 20px;
+      border-radius: 40px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-zip-secondary:hover {
+      background: rgba(0, 0, 0, 0.04);
+      color: var(--text-main);
+    }
+
+    .zip-progress-section {
+      display: none;
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    .zip-progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #eee8df;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 16px 0 12px;
+      position: relative;
+    }
+
+    .zip-progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #640d0d, #d4af37);
+      border-radius: 10px;
+      transition: width 0.3s ease;
+    }
+
+    .zip-progress-percentage {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .zip-progress-status {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .zip-progress-detail {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      min-height: 18px;
+    }
+
+    .zip-complete-section {
+      display: none;
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    .zip-complete-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #e8f5e9;
+      color: #2e7d32;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 32px;
+      animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .zip-complete-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      color: #2e7d32;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .zip-complete-desc {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="stars-container" id="stars"></div>
+
+  <header class="event-hero">
+    <!-- <div class="brand-logo">berkisah.</div> -->
+    <h1 class="event-title" id="event-title">Memuat Event...</h1>
+    <div class="event-subtitle" id="event-subtitle">Koleksi memori terbaik Anda</div>
+
+    <!-- Download All Actions -->
+    <div class="hero-actions" id="hero-actions">
+      <button class="btn-download-all" id="btnDownloadAll" onclick="openDownloadModal()">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>DOWNLOAD SEMUA (.ZIP)</span>
+      </button>
+      <div class="hero-actions-hint" id="heroActionsHint">
+        <span class="badge-tag">Template • Live Photo • GIF • Foto Original</span>
+        <span class="session-count-text" id="sessionCountText">Menyiapkan data...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="event-container">
+    <div class="session-grid" id="session-grid">
+      <!-- Cards will be injected here -->
+    </div>
+    
+    <div id="scroll-anchor"></div>
+    
+    <div class="loader-container" id="loading-indicator" style="display: none;">
+      <div class="spinner"></div>
+    </div>
+  </main>
+
+  <!-- Modal for full photo details -->
+  <div class="session-modal" id="sessionModal">
+    <button class="modal-close" id="modalClose">&times;</button>
+    <div class="modal-content-area" id="modalContentArea">
+      <div class="modal-loading" id="modalLoading">Memuat foto...</div>
+      <div class="modal-grid" id="modalGrid" style="display: none;">
+        <!-- Injected dynamic content -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ZIP Download Modal -->
+  <div class="zip-modal-overlay" id="zipModal">
+    <div class="zip-modal-card">
+      <button class="zip-modal-close" id="zipModalClose" onclick="closeZipModal()">&times;</button>
+      
+      <!-- View 1: Preparation / Options -->
+      <div id="zipOptionsView">
+        <div class="zip-modal-header">
+          <div class="zip-modal-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </div>
+          <h2 class="zip-modal-title">Download Paket Foto (.ZIP)</h2>
+          <p class="zip-modal-subtitle" id="zipModalEventName">Memuat data event...</p>
+        </div>
+
+        <div class="zip-details-box">
+          <div class="zip-details-title">Isi File ZIP Lengkap:</div>
+          <ul class="zip-feature-list">
+            <li class="zip-feature-item">
+              <span class="zip-feature-icon">🖨️</span>
+              <span><strong>Desain Cetak (Template)</strong> per sesi</span>
+            </li>
+            <li class="zip-feature-item">
+              <span class="zip-feature-icon">🎬</span>
+              <span><strong>Live Photo (Video HD)</strong> jika tersedia</span>
+            </li>
+            <li class="zip-feature-item">
+              <span class="zip-feature-icon">🎞️</span>
+              <span><strong>Animasi GIF Boomerang</strong> per sesi</span>
+            </li>
+            <li class="zip-feature-item">
+              <span class="zip-feature-icon">📸</span>
+              <span><strong>Semua Foto Original</strong> resolusi tinggi</span>
+            </li>
+            <li class="zip-feature-item">
+              <span class="zip-feature-icon">📁</span>
+              <span>Tersusun rapi dalam folder masing-masing sesi</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- If many sessions, provide batch download options -->
+        <div class="zip-batch-box" id="zipBatchBox" style="display: none;">
+          <div class="zip-batch-title">Pilihan Pengunduhan:</div>
+          <div class="zip-batch-grid" id="zipBatchGrid">
+            <!-- Dynamic batch buttons -->
+          </div>
+        </div>
+
+        <div class="zip-modal-actions">
+          <button class="btn-zip-primary" id="btnStartDownloadAll" onclick="startZipDownloadAll()">
+            <svg style="width: 20px; height: 20px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="btnStartDownloadAllText">Unduh Semua Sekaligus (.ZIP)</span>
+          </button>
+          <button class="btn-zip-secondary" onclick="closeZipModal()">Batal</button>
+        </div>
+      </div>
+
+      <!-- View 2: Progress -->
+      <div id="zipProgressView" class="zip-progress-section">
+        <div class="zip-modal-header" style="margin-bottom: 12px;">
+          <h2 class="zip-modal-title" style="font-size: 1.4rem;">Menyiapkan File ZIP...</h2>
+          <p class="zip-modal-subtitle">Mohon jangan menutup halaman ini</p>
+        </div>
+
+        <div class="zip-progress-percentage" id="zipProgressPct">0%</div>
+        
+        <div class="zip-progress-bar-bg">
+          <div class="zip-progress-bar-fill" id="zipProgressBar"></div>
+        </div>
+
+        <div class="zip-progress-status" id="zipProgressStatus">Mengambil data sesi foto...</div>
+        <div class="zip-progress-detail" id="zipProgressDetail">Menyiapkan koneksi...</div>
+
+        <div style="margin-top: 24px;">
+          <button class="btn-zip-secondary" onclick="abortZipDownload()">Batal Unduh</button>
+        </div>
+      </div>
+
+      <!-- View 3: Complete -->
+      <div id="zipCompleteView" class="zip-complete-section">
+        <div class="zip-complete-icon">✓</div>
+        <h2 class="zip-complete-title">File ZIP Berhasil Dibuat!</h2>
+        <p class="zip-complete-desc" id="zipCompleteDesc">
+          Semua sesi foto (template, live photo, gif, dan foto original) telah selesai dipaketkan dan sedang diunduh secara otomatis.
+        </p>
+
+        <div class="zip-modal-actions">
+          <button class="btn-zip-primary" id="btnDownloadAgain" onclick="triggerLastBlobDownload()">
+            <svg style="width: 18px; height: 18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Unduh Ulang File Ini</span>
+          </button>
+          <button class="btn-zip-secondary" onclick="closeZipModal()">Selesai & Tutup</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Initialize stars background
+    const starsContainer = document.getElementById('stars');
+    for (let i = 0; i < 20; i++) {
+      const star = document.createElement('div');
+      star.className = 'star';
+      star.style.left = `${Math.random() * 100}%`;
+      star.style.top = `${Math.random() * 100}%`;
+      star.style.opacity = Math.random() * 0.15;
+      star.style.transform = `scale(${Math.random() * 1.5})`;
+      starsContainer.appendChild(star);
+    }
+
+    // State
+    const urlParams = new URLSearchParams(window.location.search);
+    const eventId = urlParams.get('id') || 'default';
+    
+    let offset = 0;
+    const limit = 20; // Number of items per fetch
+    let isLoading = false;
+    let hasMore = true;
+    let eventDataLoaded = false;
+
+    // DOM Elements
+    const grid = document.getElementById('session-grid');
+    const titleEl = document.getElementById('event-title');
+    const loadingEl = document.getElementById('loading-indicator');
+    const anchorEl = document.getElementById('scroll-anchor');
+
+    const fmtDate = (ts) => {
+      return new Date(ts).toLocaleString('id-ID', { 
+        day: 'numeric', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    };
+
+    const optimizeImg = (url) => {
+      if (!url) return '';
+      if (url.includes('wsrv.nl')) return url;
+      try {
+        // Thumbnail sangat ringan untuk grid gallery agar cepat dimuat
+        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=300&output=webp&q=50&il=1`;
+      } catch (e) {
+        return url;
+      }
+    };
+
+    const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
+    const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
+    const R2_PROXY_BASE = (window.BERKISAH_R2_PROXY_URL || localStorage.getItem('berkisah_r2_proxy_url') || '').trim().replace(/\/+$/, '');
+    let discoveredLiveBoothOrigin = (() => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const t = (sp.get('t') || '').trim();
+        if (t && /^[a-z0-9-]+$/i.test(t)) return `https://${t.toLowerCase()}.trycloudflare.com`;
+        const b = (sp.get('b') || '').trim();
+        if (b && /^https:\/\//i.test(b)) return b.replace(/\/+$/, '');
+      } catch (_) {}
+      return '';
+    })();
+
+    // Opportunistically discover open Live Softfile Server directly from R2 (zero Vercel load)
+    if (!discoveredLiveBoothOrigin && !R2_PROXY_BASE) {
+      Promise.any(['booth_1', 'booth_2'].map(async (bid) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tm = ctrl ? setTimeout(() => ctrl.abort(), 1800) : null;
+        try {
+          const res = await fetch(`https://pub-4847a1358be248a8914f26b3cd796bc8.r2.dev/live-booths/${bid}.json?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl ? ctrl.signal : undefined });
+          if (!res.ok) throw new Error('not ok');
+          const d = await res.json();
+          if (d?.online && /^https:\/\/[a-z0-9.-]+/i.test(String(d?.publicUrl || '')) && (Date.now() - Number(d?.updatedAt || 0)) < 12 * 60 * 1000) {
+            return String(d.publicUrl).trim().replace(/\/+$/, '');
+          }
+          throw new Error('offline');
+        } finally {
+          if (tm) clearTimeout(tm);
+        }
+      })).then((url) => { if (url) discoveredLiveBoothOrigin = url; }).catch(() => {});
+    }
+
+    function cleanMediaUrl(u) {
+      if (!u || typeof u !== 'string') return u;
+      let res = u.trim().replace('i.ibb.co.com.com', 'i.ibb.co.com');
+      if (res.includes('i.ibb.co') && !res.includes('i.ibb.co.com')) {
+        res = res.replace('i.ibb.co', 'i.ibb.co.com');
+      }
+      return res;
+    }
+
+    function getR2VideoProxyUrl(rawUrl, forDownload = false) {
+      if (!rawUrl) return '';
+      if (R2_PROXY_BASE) {
+        return `${R2_PROXY_BASE}/?url=${encodeURIComponent(rawUrl)}${forDownload ? '&download=1' : ''}`;
+      }
+      if (discoveredLiveBoothOrigin) {
+        return `${discoveredLiveBoothOrigin}/r2-media?url=${encodeURIComponent(rawUrl)}${forDownload ? '&download=1' : ''}`;
+      }
+      return rawUrl;
+    }
+
+    function mapSupabaseSession(row) {
+      const matchData = (row.match_data && typeof row.match_data === 'object') ? row.match_data : {};
+      const liveCompositeUrl = (typeof matchData.liveCompositeUrl === 'string' && /^https?:\/\//i.test(matchData.liveCompositeUrl.trim()))
+        ? cleanMediaUrl(matchData.liveCompositeUrl.trim())
+        : null;
+      const gifUrl = cleanMediaUrl(row.gif_url);
+      const animationMode = ['both', 'live_photo', 'gif'].includes(matchData.animationMode)
+        ? matchData.animationMode
+        : (liveCompositeUrl ? (gifUrl ? 'both' : 'live_photo') : 'gif');
+      return {
+        sessionId: row.session_id,
+        eventId: row.event_id || 'default',
+        eventName: row.event_name || 'Default Event',
+        timestamp: row.timestamp_ms || Date.parse(row.uploaded_at_iso || row.created_at) || Date.now(),
+        compositeUrl: cleanMediaUrl(row.composite_url),
+        originalsUrls: (Array.isArray(row.originals_urls) ? row.originals_urls : []).map(cleanMediaUrl),
+        gifUrl,
+        matchData,
+        liveCompositeUrl,
+        animationMode
+      };
+    }
+
+    async function supabaseGet(path, extraHeaders = {}) {
+      const res = await fetch(`${SUPABASE_REST_URL}/${path}`, {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          ...extraHeaders
+        }
+      });
+      if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
+      return res;
+    }
+
+    async function fetchEventPageDirect(targetEventId, pageLimit, pageOffset, includeEventInfo) {
+      try {
+        const eventPromise = includeEventInfo
+          ? supabaseGet(`events?id=eq.${encodeURIComponent(targetEventId)}&select=id,name,slug,template_ids,created_at_ms,updated_at_ms&limit=1`)
+              .then(r => r.json())
+              .then(rows => (rows && rows[0] ? { id: rows[0].id, name: rows[0].name, slug: rows[0].slug } : { id: targetEventId, name: targetEventId }))
+              .catch(() => ({ id: targetEventId, name: targetEventId }))
+          : Promise.resolve(null);
+
+        const sessionsPromise = supabaseGet(
+          `photo_sessions?event_id=eq.${encodeURIComponent(targetEventId)}&select=session_id,event_id,event_name,timestamp_ms,uploaded_at_iso,composite_url,originals_urls,gif_url,match_data,created_at&order=timestamp_ms.desc&limit=${pageLimit}&offset=${pageOffset}`,
+          includeEventInfo ? { Prefer: 'count=exact' } : {}
+        ).then(async (r) => {
+          const contentRange = r.headers.get('content-range') || '';
+          const totalMatch = contentRange.match(/\/(\d+)$/);
+          const totalSessions = totalMatch ? parseInt(totalMatch[1], 10) : null;
+          const rows = await r.json();
+          return { rows: Array.isArray(rows) ? rows : [], totalSessions };
+        });
+
+        const [ev, sessData] = await Promise.all([eventPromise, sessionsPromise]);
+        const sessions = sessData.rows.map(mapSupabaseSession);
+        return {
+          success: true,
+          event: ev,
+          sessions,
+          totalSessions: sessData.totalSessions !== null ? sessData.totalSessions : sessions.length,
+          hasMore: sessions.length === parseInt(pageLimit, 10)
+        };
+      } catch (_) {
+        const res = await fetch(`https://berkisah-five.vercel.app/api/event?id=${encodeURIComponent(targetEventId)}&limit=${pageLimit}&offset=${pageOffset}`);
+        const payload = await res.json();
+        if (!res.ok || !payload.success) throw new Error(payload.error || 'Gagal memuat data');
+        return payload;
+      }
+    }
+
+    async function fetchSessionDetailDirect(sessionId) {
+      try {
+        const res = await supabaseGet(
+          `photo_sessions?session_id=eq.${encodeURIComponent(sessionId)}&select=session_id,event_id,event_name,timestamp_ms,uploaded_at_iso,composite_url,originals_urls,gif_url,match_data,created_at&limit=1`
+        );
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          return { success: true, data: mapSupabaseSession(rows[0]) };
+        }
+      } catch (_) {}
+      const res = await fetch(`https://berkisah-five.vercel.app/api/session?id=${encodeURIComponent(sessionId)}`);
+      return res.json();
+    }
+
+    async function loadMore() {
+      if (isLoading || !hasMore) return;
+      
+      isLoading = true;
+      // loadingEl.style.display = 'flex';
+      const skeletonHTML = `
+        <div class="skeleton-card skeleton-item">
+          <div class="skeleton-img"></div>
+          <div class="skeleton-content">
+            <div class="skeleton-line short"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>`;
+      for(let i=0; i< (window.innerWidth <= 768 ? 2 : 4); i++) {
+        grid.insertAdjacentHTML('beforeend', skeletonHTML);
+      }
+
+
+      try {
+        const payload = await fetchEventPageDirect(eventId, limit, offset, !eventDataLoaded);
+
+        // Remove skeletons
+        document.querySelectorAll('.skeleton-item').forEach(el => el.remove());
+
+        // Set event details on first load
+        if (!eventDataLoaded) {
+          if (payload.event && payload.event.name) {
+            titleEl.textContent = payload.event.name;
+            document.title = `${payload.event.name} - Berkisah`;
+            document.getElementById('zipModalEventName').textContent = payload.event.name;
+          } else {
+            titleEl.textContent = eventId === 'default' ? 'Semua Foto' : eventId;
+            document.getElementById('zipModalEventName').textContent = eventId;
+          }
+          if (payload.totalSessions) {
+            document.getElementById('sessionCountText').textContent = `${payload.totalSessions} Sesi Foto`;
+          }
+          eventDataLoaded = true;
+        }
+
+        const sessions = payload.sessions || [];
+
+        if (sessions.length > 0) {
+          sessions.forEach(session => {
+            const card = document.createElement('a');
+            card.className = 'session-card';
+            card.href = 'javascript:void(0)';
+            card.onclick = (e) => {
+              e.preventDefault();
+              openModal(session.sessionId);
+            };
+            
+            // Prefer compositeUrl, fallback to gifUrl if no composite
+            const originalImgUrl = session.compositeUrl || session.gifUrl || '';
+            const imgUrl = optimizeImg(originalImgUrl);
+            
+            card.innerHTML = `
+              <div class="image-wrapper">
+                <img src="${imgUrl}" data-raw-url="${escapeAttr(originalImgUrl)}" alt="Photo Session" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMGU5ZGYiLz48L3N2Zz4='; this.classList.add('loaded')">
+                <div class="view-btn">Lihat Foto</div>
+              </div>
+              <div class="card-content">
+                <div class="session-date">${fmtDate(session.timestamp)}</div>
+                <div class="session-id">ID: ${session.sessionId}</div>
+              </div>
+            `;
+            grid.appendChild(card);
+          });
+          
+          offset += sessions.length;
+          hasMore = payload.hasMore;
+        } else if (offset === 0) {
+          // No sessions at all
+          grid.innerHTML = '<div class="empty-state">Belum ada foto untuk event ini.</div>';
+          hasMore = false;
+        } else {
+          // Reached the end
+          hasMore = false;
+        }
+
+      } catch (err) {
+        document.querySelectorAll('.skeleton-item').forEach(el => el.remove());
+        console.error(err);
+        if (offset === 0) {
+          titleEl.textContent = 'Oops!';
+          grid.innerHTML = `<div class="empty-state">Terjadi kesalahan: ${err.message}</div>`;
+        }
+      } finally {
+        isLoading = false;
+        loadingEl.style.display = 'none';
+      }
+    }
+
+    // Set up Intersection Observer for Infinite Scroll
+    const observer = new IntersectionObserver((entries) => {
+      // If the anchor is visible and we're not loading and there's more data
+      if (entries[0].isIntersecting && !isLoading && hasMore) {
+        loadMore();
+      }
+    }, {
+      rootMargin: '400px', // Load more 400px before reaching the bottom
+      threshold: 0.1
+    });
+
+    // Start observing
+    observer.observe(anchorEl);
+
+    // Initial load
+    loadMore();
+
+    // Modal Logic
+    const modal = document.getElementById('sessionModal');
+    const modalClose = document.getElementById('modalClose');
+    const modalGrid = document.getElementById('modalGrid');
+    const modalLoading = document.getElementById('modalLoading');
+
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function getMediaExtension(url, type, mimeType = '') {
+      const cleanUrl = String(url || '');
+      const cleanMime = String(mimeType || '').split(';')[0].trim().toLowerCase();
+      if (type === 'gif' || /\.gif(\?|$)/i.test(cleanUrl) || cleanMime === 'image/gif') return 'gif';
+      if (type === 'live_photo' || /\.(mp4|webm|mov)(\?|$)/i.test(cleanUrl) || cleanMime.startsWith('video/')) {
+        if (/\.webm(\?|$)/i.test(cleanUrl) || cleanMime === 'video/webm') return 'webm';
+        if (/\.mov(\?|$)/i.test(cleanUrl) || cleanMime === 'video/quicktime') return 'mov';
+        return 'mp4';
+      }
+      if (/\.png(\?|$)/i.test(cleanUrl) || cleanMime === 'image/png') return 'png';
+      return 'jpg';
+    }
+
+    function stopModalVideos() {
+      modalGrid.querySelectorAll('video').forEach((video) => {
+        try {
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+        } catch (_) {}
+      });
+    }
+
+    function closeModal() {
+      if (!modal.classList.contains('show')) return;
+      stopModalVideos();
+      modal.classList.remove('show');
+      setTimeout(() => {
+        modal.style.display = 'none';
+        modalGrid.innerHTML = '';
+        document.body.style.overflow = '';
+      }, 300);
+    }
+
+    modalClose.onclick = () => {
+      if (window.location.hash === '#modal') {
+        history.back();
+      } else {
+        closeModal();
+      }
+    };
+
+    window.addEventListener('popstate', () => {
+      if (window.location.hash !== '#modal') {
+        closeModal();
+      }
+    });
+
+    async function openModal(sessionId) {
+      window.location.hash = 'modal';
+      stopModalVideos();
+      modalGrid.innerHTML = '';
+      modalGrid.style.display = 'none';
+      modalLoading.style.display = 'block';
+      modalLoading.innerHTML = 'Memuat foto...';
+      modal.style.display = 'block';
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => modal.classList.add('show'), 10);
+
+      try {
+        const payload = await fetchSessionDetailDirect(sessionId);
+        if (payload.success && payload.data) {
+          const { compositeUrl, gifUrl, originalsUrls } = payload.data;
+          const liveCompositeUrl = payload.data.liveCompositeUrl || payload.data.matchData?.liveCompositeUrl || '';
+          
+          let gridHtml = '';
+          
+          const buildImgHTML = (url, dlType, label) => {
+            // Gunakan wsrv.nl untuk membuat versi HD yang ringan untuk ditampilkan (kecuali GIF agar tetap animasi)
+            let displayUrl = url;
+            if (url && !url.includes('wsrv.nl') && dlType !== 'gif') {
+              try {
+                displayUrl = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=1080&output=webp&q=80`;
+              } catch(e) {}
+            }
+
+            return `
+              <div class="modal-item-wrapper" style="position: relative;">
+                <div class="loader-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; display: flex; justify-content: center; align-items: center; background: #f7f3e8;">
+                  <div class="spinner"></div>
+                </div>
+                <img src="${escapeAttr(displayUrl)}" data-raw-url="${escapeAttr(url)}" data-dl-type="${escapeAttr(dlType)}" alt="${escapeAttr(dlType)}" style="opacity: 0; transition: opacity 0.5s ease; position: relative; z-index: 2;" 
+                     onload="this.style.opacity=1; this.previousElementSibling.style.display='none';" 
+                     onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}if(!this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedWsrv){this.dataset.triedWsrv='1';this.src='https://wsrv.nl/?url='+encodeURIComponent(this.dataset.rawUrl)+(this.dataset.dlType==='gif'?'&n=-1':'&w=1080&output=webp&q=80');return;}this.previousElementSibling.innerHTML='<span style=\\'color:#777; font-size:0.9rem;\\'>Gagal memuat foto</span>';">
+                <button class="modal-btn" style="z-index: 3;" data-url="${escapeAttr(url)}" data-type="${escapeAttr(dlType)}">${label}</button>
+              </div>
+            `;
+          };
+
+          const buildLiveVideoHTML = (videoUrl, posterImageUrl) => {
+            let posterUrl = '';
+            if (posterImageUrl) {
+              try {
+                posterUrl = posterImageUrl.includes('wsrv.nl')
+                  ? posterImageUrl
+                  : `https://wsrv.nl/?url=${encodeURIComponent(posterImageUrl)}&w=720&output=webp&q=75`;
+              } catch (_) {
+                posterUrl = posterImageUrl;
+              }
+            }
+            const posterAttr = posterUrl ? `poster="${escapeAttr(posterUrl)}"` : '';
+            return `
+              <div class="modal-item-wrapper" style="position: relative;">
+                <div class="loader-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; display: flex; justify-content: center; align-items: center; background: #f7f3e8;">
+                  <div class="spinner"></div>
+                </div>
+                <span class="modal-media-badge">LIVE PHOTO</span>
+                <button type="button" class="modal-play-toggle" title="Putar / Jeda" aria-label="Putar atau Jeda Live Photo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="4" width="4" height="16"></rect>
+                    <rect x="14" y="4" width="4" height="16"></rect>
+                  </svg>
+                </button>
+                <video class="modal-live-video" src="${escapeAttr(videoUrl)}" data-raw-url="${escapeAttr(videoUrl)}" ${posterAttr} autoplay loop muted playsinline webkit-playsinline preload="auto" style="opacity: 0; transition: opacity 0.4s ease; position: relative; z-index: 2;"></video>
+                <button class="modal-btn" style="z-index: 3;" data-url="${escapeAttr(videoUrl)}" data-type="live_photo">UNDUH LIVE PHOTO</button>
+              </div>
+            `;
+          };
+
+          if (compositeUrl) {
+            gridHtml += `
+              <div class="modal-item featured">
+                ${buildImgHTML(compositeUrl, 'composite', 'UNDUH CETAK')}
+              </div>
+            `;
+          }
+
+          if (liveCompositeUrl) {
+            gridHtml += `
+              <div class="modal-item live">
+                ${buildLiveVideoHTML(liveCompositeUrl, compositeUrl)}
+              </div>
+            `;
+          }
+          
+          if (gifUrl) {
+            gridHtml += `
+              <div class="modal-item gif">
+                ${buildImgHTML(gifUrl, 'gif', 'UNDUH GIF')}
+              </div>
+            `;
+          }
+          
+          if (originalsUrls && originalsUrls.length > 0) {
+            const usesRightSlot = Boolean(compositeUrl) && !(Boolean(liveCompositeUrl) && Boolean(gifUrl));
+            const bottomCount = usesRightSlot ? Math.max(0, originalsUrls.length - 1) : originalsUrls.length;
+            const bottomColsClass = bottomCount === 2 ? 'orig-cols-2' : (bottomCount === 4 ? 'orig-cols-4' : '');
+
+            originalsUrls.forEach((url, idx) => {
+              const isFirst = usesRightSlot && idx === 0 ? 'first-orig' : bottomColsClass;
+              gridHtml += `
+                <div class="modal-item original ${isFirst}">
+                  ${buildImgHTML(url, 'original', 'UNDUH FOTO')}
+                </div>
+              `;
+            });
+          }
+
+          // Button to download this entire single session as a ZIP
+          gridHtml += `
+            <div style="grid-column: 1 / -1; display: flex; justify-content: center; margin-top: 14px;">
+              <button class="btn-zip-primary" data-zip-session-id="${escapeAttr(sessionId)}" style="padding: 12px 28px; font-size: 0.88rem; width: 100%; max-width: 380px;">
+                <svg style="width: 18px; height: 18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>UNDUH SESI INI LENGKAP (.ZIP)</span>
+              </button>
+            </div>
+          `;
+          
+          modalGrid.innerHTML = gridHtml;
+          modalGrid.querySelectorAll('.modal-btn[data-url]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              downloadImage(btn.dataset.url, btn.dataset.type, btn);
+            });
+          });
+          const zipBtn = modalGrid.querySelector('[data-zip-session-id]');
+          if (zipBtn) {
+            zipBtn.addEventListener('click', () => {
+              downloadSingleSessionZip(zipBtn.dataset.zipSessionId, zipBtn);
+            });
+          }
+
+          const liveVideo = modalGrid.querySelector('.modal-live-video');
+          if (liveVideo) {
+            const wrapper = liveVideo.closest('.modal-item-wrapper');
+            const loader = wrapper ? wrapper.querySelector('.loader-container') : null;
+            const toggleBtn = wrapper ? wrapper.querySelector('.modal-play-toggle') : null;
+
+            const syncToggleIcon = (isPaused) => {
+              if (!toggleBtn) return;
+              toggleBtn.innerHTML = isPaused
+                ? '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+            };
+
+            const markReady = () => {
+              liveVideo.style.opacity = '1';
+              if (loader) loader.style.display = 'none';
+            };
+
+            if (liveVideo.readyState >= 2) {
+              markReady();
+            }
+
+            liveVideo.addEventListener('loadedmetadata', () => {
+              if (wrapper && window.innerWidth <= 768 && liveVideo.videoWidth > 0 && liveVideo.videoHeight > 0) {
+                wrapper.style.aspectRatio = `${liveVideo.videoWidth} / ${liveVideo.videoHeight}`;
+              }
+            });
+            liveVideo.addEventListener('loadeddata', markReady);
+            liveVideo.addEventListener('canplay', markReady);
+            liveVideo.addEventListener('play', () => syncToggleIcon(false));
+            liveVideo.addEventListener('pause', () => syncToggleIcon(true));
+            liveVideo.addEventListener('error', () => {
+              const rawUrl = liveVideo.dataset.rawUrl || '';
+              if (rawUrl && /\.r2\.dev\//i.test(rawUrl) && liveVideo.dataset.r2ProxyTried !== '1') {
+                liveVideo.dataset.r2ProxyTried = '1';
+                liveVideo.src = getR2VideoProxyUrl(rawUrl, false);
+                liveVideo.load();
+                liveVideo.play().catch(() => {});
+                return;
+              }
+              if (loader) {
+                loader.style.display = 'flex';
+                loader.innerHTML = '<span style="color:#777; font-size:0.9rem;">Gagal memuat Live Photo</span>';
+              }
+            });
+
+            if (toggleBtn) {
+              toggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (liveVideo.paused) {
+                  liveVideo.play().catch(() => {});
+                } else {
+                  liveVideo.pause();
+                }
+              });
+            }
+
+            liveVideo.muted = true;
+            liveVideo.playsInline = true;
+            liveVideo.play().then(() => syncToggleIcon(false)).catch(() => syncToggleIcon(true));
+          }
+
+          modalLoading.style.display = 'none';
+          modalGrid.style.display = 'grid';
+        } else {
+          modalLoading.innerHTML = 'Terjadi kesalahan memuat data sesi.';
+        }
+      } catch (e) {
+        modalLoading.innerHTML = 'Gagal terhubung ke server.';
+      }
+    }
+    
+    async function downloadImage(url, type, btnEl) {
+      if (!url) return;
+      const originalLabel = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = type === 'live_photo' ? 'MENGUNDUH VIDEO...' : 'MENGUNDUH...';
+      }
+      const isR2 = /\.r2\.dev\//i.test(url);
+      const isVideo = type === 'live_photo' || /\.(mp4|webm|mov)(\?|$)/i.test(url);
+      const r2VideoProxyUrl = isR2 && isVideo ? getR2VideoProxyUrl(url, true) : '';
+      const candidates = [url];
+      if (!isVideo && /^https?:\/\//i.test(url)) {
+        const stripped = url.replace(/^https?:\/\//i, '');
+        if (url.includes('.gif')) {
+          candidates.push(`https://wsrv.nl/?url=${encodeURIComponent(url)}&n=-1`);
+          candidates.push(`https://images.weserv.nl/?url=${encodeURIComponent(stripped)}&n=-1`);
+        } else {
+          candidates.push(`https://wsrv.nl/?url=${encodeURIComponent(url)}&output=jpg&q=95`);
+          candidates.push(`https://images.weserv.nl/?url=${encodeURIComponent(stripped)}&output=jpg&q=95`);
+        }
+      } else if (r2VideoProxyUrl) {
+        candidates.push(r2VideoProxyUrl);
+      }
+
+      try {
+        for (const candidateUrl of candidates) {
+          try {
+            const res = await fetch(candidateUrl);
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            if (!res.ok || ct.includes('text/html')) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            const ext = getMediaExtension(url, type, blob.type);
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = `berkisah_${type}_${Date.now()}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+            return;
+          } catch (_) {}
+        }
+        window.open(isVideo && isR2 ? r2VideoProxyUrl : (candidates[1] || url), '_blank');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = originalLabel;
+        }
+      }
+    }
+
+    // ==========================================
+    // ZIP DOWNLOAD LOGIC (ALL SESSIONS & SINGLE)
+    // ==========================================
+
+    let isZipBuilding = false;
+    let zipAbortController = null;
+    let cachedAllSessions = null;
+    let cachedEventInfo = null;
+    let lastGeneratedBlob = null;
+    let lastGeneratedFileName = '';
+
+    const zipModal = document.getElementById('zipModal');
+    const zipOptionsView = document.getElementById('zipOptionsView');
+    const zipProgressView = document.getElementById('zipProgressView');
+    const zipCompleteView = document.getElementById('zipCompleteView');
+    const zipProgressBar = document.getElementById('zipProgressBar');
+    const zipProgressPct = document.getElementById('zipProgressPct');
+    const zipProgressStatus = document.getElementById('zipProgressStatus');
+    const zipProgressDetail = document.getElementById('zipProgressDetail');
+    const zipBatchBox = document.getElementById('zipBatchBox');
+    const zipBatchGrid = document.getElementById('zipBatchGrid');
+    const btnStartDownloadAllText = document.getElementById('btnStartDownloadAllText');
+
+    function sanitizeFileName(str) {
+      if (!str) return 'Berkisah_Photos';
+      return str.replace(/[\\/:*?"<>|]/g, '_').trim().replace(/\s+/g, '_');
+    }
+
+    function openDownloadModal() {
+      zipModal.style.display = 'flex';
+      setTimeout(() => zipModal.classList.add('show'), 10);
+      document.body.style.overflow = 'hidden';
+
+      // Reset views
+      zipOptionsView.style.display = 'block';
+      zipProgressView.style.display = 'none';
+      zipCompleteView.style.display = 'none';
+
+      // Load session stats if not yet cached
+      prepareZipOptions();
+    }
+
+    function closeZipModal() {
+      if (isZipBuilding) {
+        if (!confirm('Proses penyiapan ZIP sedang berjalan. Yakin ingin membatalkan?')) {
+          return;
+        }
+        abortZipDownload();
+      }
+      zipModal.classList.remove('show');
+      setTimeout(() => {
+        zipModal.style.display = 'none';
+        document.body.style.overflow = '';
+      }, 300);
+    }
+
+    async function fetchAllSessionsData() {
+      if (cachedAllSessions && cachedAllSessions.length > 0) {
+        return { event: cachedEventInfo, sessions: cachedAllSessions };
+      }
+      try {
+        const evRes = await supabaseGet(`events?id=eq.${encodeURIComponent(eventId)}&select=id,name,slug&limit=1`);
+        const evRows = await evRes.json();
+        const evInfo = (evRows && evRows[0]) ? evRows[0] : { id: eventId, name: eventId };
+
+        const allRows = [];
+        const pageSize = 1000;
+        let pageOffset = 0;
+        while (allRows.length < 10000) {
+          const sRes = await supabaseGet(
+            `photo_sessions?event_id=eq.${encodeURIComponent(eventId)}&select=session_id,event_id,event_name,timestamp_ms,uploaded_at_iso,composite_url,originals_urls,gif_url,match_data,created_at&order=timestamp_ms.asc&limit=${pageSize}&offset=${pageOffset}`
+          );
+          const batch = await sRes.json();
+          if (!Array.isArray(batch) || batch.length === 0) break;
+          allRows.push(...batch);
+          if (batch.length < pageSize) break;
+          pageOffset += pageSize;
+        }
+        cachedEventInfo = evInfo;
+        cachedAllSessions = allRows.map(mapSupabaseSession);
+        return { event: cachedEventInfo, sessions: cachedAllSessions };
+      } catch (_) {}
+
+      const res = await fetch(`https://berkisah-five.vercel.app/api/event?id=${encodeURIComponent(eventId)}&all=true`);
+      const payload = await res.json();
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error || 'Gagal memuat semua sesi');
+      }
+      cachedEventInfo = payload.event;
+      cachedAllSessions = payload.sessions || [];
+      return { event: cachedEventInfo, sessions: cachedAllSessions };
+    }
+
+    async function prepareZipOptions() {
+      try {
+        btnStartDownloadAllText.textContent = 'Memuat sesi...';
+        const data = await fetchAllSessionsData();
+        const count = data.sessions.length;
+
+        document.getElementById('sessionCountText').textContent = `${count} Sesi Foto`;
+        if (data.event && data.event.name) {
+          document.getElementById('zipModalEventName').textContent = `${data.event.name} • ${count} Sesi Foto`;
+        } else {
+          document.getElementById('zipModalEventName').textContent = `${count} Sesi Foto Tersedia`;
+        }
+
+        btnStartDownloadAllText.textContent = `Unduh Semua Sekaligus (${count} Sesi .ZIP)`;
+
+        // If more than 25 sessions, offer batch download buttons for convenience & mobile safety
+        if (count > 25) {
+          zipBatchBox.style.display = 'block';
+          zipBatchGrid.innerHTML = '';
+          const batchSize = 25;
+          const totalBatches = Math.ceil(count / batchSize);
+
+          for (let b = 0; b < totalBatches; b++) {
+            const startIdx = b * batchSize;
+            const endIdx = Math.min((b + 1) * batchSize, count);
+            const btn = document.createElement('button');
+            btn.className = 'zip-batch-btn';
+            btn.innerHTML = `📦 Bagian ${b + 1}<br><span style="font-size:0.72rem;opacity:0.8;">Sesi ${startIdx + 1} - ${endIdx}</span>`;
+            btn.onclick = () => {
+              const batchSessions = data.sessions.slice(startIdx, endIdx);
+              const eventTitle = data.event?.name || 'Berkisah';
+              const partName = `${sanitizeFileName(eventTitle)}_Bagian_${b + 1}_(Sesi_${startIdx + 1}-${endIdx})`;
+              startZipGeneration(batchSessions, partName);
+            };
+            zipBatchGrid.appendChild(btn);
+          }
+        } else {
+          zipBatchBox.style.display = 'none';
+        }
+      } catch (err) {
+        console.error(err);
+        btnStartDownloadAllText.textContent = 'Unduh Semua (.ZIP)';
+      }
+    }
+
+    async function fetchBlobWithRetry(url, signal, options = {}) {
+      if (!url) return null;
+      const isVideo = Boolean(options.isVideo) || /\.(mp4|webm|mov)(\?|$)/i.test(url);
+      // 1. Try direct fetch
+      try {
+        const res = await fetch(url, { signal });
+        if (res.ok) {
+          return await res.blob();
+        }
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+      }
+
+      if (isVideo) {
+        if (/\.r2\.dev\//i.test(url)) {
+          try {
+            const resProxy = await fetch(getR2VideoProxyUrl(url, false), { signal });
+            if (resProxy.ok) {
+              return await resProxy.blob();
+            }
+          } catch (errProxy) {
+            if (signal && signal.aborted) throw errProxy;
+          }
+        }
+        return null;
+      }
+
+      // 2. Fallback via wsrv.nl proxy (handles CORS and caching)
+      try {
+        let proxyUrl = url;
+        if (url.includes('.gif')) {
+          proxyUrl = `https://wsrv.nl/?url=${encodeURIComponent(url)}&n=-1`;
+        } else {
+          proxyUrl = `https://wsrv.nl/?url=${encodeURIComponent(url)}&output=jpg&q=95`;
+        }
+        const res2 = await fetch(proxyUrl, { signal });
+        if (res2.ok) {
+          return await res2.blob();
+        }
+      } catch (err2) {
+        if (signal && signal.aborted) throw err2;
+        console.warn('Fallback fetch failed for:', url, err2);
+      }
+      return null;
+    }
+
+    async function mapConcurrent(items, concurrency, fn) {
+      const results = new Array(items.length);
+      let currentIndex = 0;
+
+      const workers = new Array(concurrency).fill(0).map(async () => {
+        while (currentIndex < items.length) {
+          const idx = currentIndex++;
+          results[idx] = await fn(items[idx], idx);
+        }
+      });
+
+      await Promise.all(workers);
+      return results;
+    }
+
+    function updateZipProgress(percent, statusText, detailText) {
+      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      zipProgressBar.style.width = `${clamped}%`;
+      zipProgressPct.textContent = `${clamped}%`;
+      if (statusText) zipProgressStatus.textContent = statusText;
+      if (detailText) zipProgressDetail.textContent = detailText;
+    }
+
+    function abortZipDownload() {
+      if (zipAbortController) {
+        zipAbortController.abort();
+      }
+      isZipBuilding = false;
+      zipProgressView.style.display = 'none';
+      zipOptionsView.style.display = 'block';
+    }
+
+    async function startZipDownloadAll() {
+      try {
+        const data = await fetchAllSessionsData();
+        const eventTitle = data.event?.name || 'Berkisah';
+        const zipName = `${sanitizeFileName(eventTitle)}_Semua_Foto`;
+        await startZipGeneration(data.sessions, zipName);
+      } catch (err) {
+        alert('Gagal memulai pengunduhan: ' + err.message);
+      }
+    }
+
+    async function startZipGeneration(sessionsList, zipTitle) {
+      if (isZipBuilding) return;
+      if (!sessionsList || sessionsList.length === 0) {
+        alert('Tidak ada sesi foto untuk diunduh.');
+        return;
+      }
+
+      isZipBuilding = true;
+      zipAbortController = new AbortController();
+      const signal = zipAbortController.signal;
+
+      // Switch to progress view
+      zipOptionsView.style.display = 'none';
+      zipProgressView.style.display = 'block';
+      zipCompleteView.style.display = 'none';
+      updateZipProgress(2, 'Menyiapkan arsip ZIP...', 'Menghitung berkas foto...');
+
+      try {
+        if (typeof JSZip === 'undefined') {
+          throw new Error('Pustaka JSZip gagal dimuat. Periksa koneksi internet Anda.');
+        }
+
+        const zip = new JSZip();
+        const rootFolder = zip.folder(sanitizeFileName(zipTitle));
+
+        // Build list of download tasks
+        const downloadTasks = [];
+
+        sessionsList.forEach((session, sessionIdx) => {
+          const sNum = String(sessionIdx + 1).padStart(2, '0');
+          let timeStr = '';
+          if (session.timestamp) {
+            const d = new Date(session.timestamp);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            timeStr = `_${hh}.${mm}`;
+          }
+          const folderName = `Sesi_${sNum}${timeStr}_${session.sessionId || ''}`.trim();
+          const sessionFolder = rootFolder.folder(folderName);
+
+          // 1. Template Cetak / Composite
+          if (session.compositeUrl) {
+            downloadTasks.push({
+              url: session.compositeUrl,
+              folder: sessionFolder,
+              fileName: `01_Template_Cetak.jpg`,
+              label: `Sesi ${sNum} • Template Cetak`
+            });
+          }
+
+          // 2. Live Photo (HD Video)
+          const liveUrl = session.liveCompositeUrl || session.matchData?.liveCompositeUrl || '';
+          if (liveUrl) {
+            const liveExt = getMediaExtension(liveUrl, 'live_photo');
+            downloadTasks.push({
+              url: liveUrl,
+              isVideo: true,
+              folder: sessionFolder,
+              fileName: `02_Live_Photo.${liveExt}`,
+              label: `Sesi ${sNum} • Live Photo`
+            });
+          }
+
+          // 3. Boomerang GIF
+          if (session.gifUrl) {
+            downloadTasks.push({
+              url: session.gifUrl,
+              folder: sessionFolder,
+              fileName: `03_Animasi_Boomerang.gif`,
+              label: `Sesi ${sNum} • Animasi GIF`
+            });
+          }
+
+          // 4. Original photos
+          if (session.originalsUrls && session.originalsUrls.length > 0) {
+            session.originalsUrls.forEach((origUrl, oIdx) => {
+              downloadTasks.push({
+                url: origUrl,
+                folder: sessionFolder,
+                fileName: `04_Original_${oIdx + 1}.jpg`,
+                label: `Sesi ${sNum} • Foto Original ${oIdx + 1}`
+              });
+            });
+          }
+        });
+
+        const totalFiles = downloadTasks.length;
+        if (totalFiles === 0) {
+          throw new Error('Tidak ada file foto yang ditemukan pada sesi ini.');
+        }
+
+        updateZipProgress(5, `Memulai unduhan (${totalFiles} file)...`, 'Mengunduh secara paralel');
+
+        let downloadedCount = 0;
+        const concurrency = 4; // Concurrent downloads
+
+        await mapConcurrent(downloadTasks, concurrency, async (task) => {
+          if (signal.aborted) throw new Error('Dibatalkan oleh pengguna.');
+          
+          try {
+            const blob = await fetchBlobWithRetry(task.url, signal, { isVideo: task.isVideo });
+            if (blob) {
+              task.folder.file(task.fileName, blob);
+            }
+          } catch (fetchErr) {
+            if (signal.aborted) throw fetchErr;
+            console.warn(`Gagal mengunduh ${task.fileName}:`, fetchErr);
+          }
+
+          downloadedCount++;
+          // 5% - 85% for downloading files
+          const pct = 5 + Math.round((downloadedCount / totalFiles) * 80);
+          updateZipProgress(
+            pct,
+            `Mengunduh berkas: ${downloadedCount} / ${totalFiles}`,
+            task.label
+          );
+        });
+
+        if (signal.aborted) throw new Error('Dibatalkan oleh pengguna.');
+
+        updateZipProgress(88, 'Mengemas berkas ke format ZIP...', 'Sedang memproses, mohon tunggu...');
+
+        const zipBlob = await zip.generateAsync(
+          {
+            type: 'blob',
+            compression: 'STORE', // JPEG and GIF are already compressed; STORE is ultra-fast & saves CPU
+            streamFiles: true
+          },
+          (metadata) => {
+            const pct = 88 + Math.round((metadata.percent / 100) * 11);
+            updateZipProgress(pct, `Mengompresi ZIP: ${Math.round(metadata.percent)}%`, 'Hampir selesai...');
+          }
+        );
+
+        if (signal.aborted) throw new Error('Dibatalkan oleh pengguna.');
+
+        updateZipProgress(100, 'Selesai!', 'Memicu pengunduhan file...');
+
+        // Trigger browser file download
+        const fullFileName = `${sanitizeFileName(zipTitle)}.zip`;
+        lastGeneratedBlob = zipBlob;
+        lastGeneratedFileName = fullFileName;
+
+        if (typeof saveAs === 'function') {
+          saveAs(zipBlob, fullFileName);
+        } else {
+          const blobUrl = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = fullFileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        }
+
+        // Show complete view
+        isZipBuilding = false;
+        zipProgressView.style.display = 'none';
+        zipCompleteView.style.display = 'block';
+        document.getElementById('zipCompleteDesc').textContent = 
+          `File ZIP "${fullFileName}" (${(zipBlob.size / (1024 * 1024)).toFixed(1)} MB) berhasil dibuat dan sedang diunduh secara otomatis ke perangkat Anda.`;
+
+      } catch (err) {
+        isZipBuilding = false;
+        if (err.message && err.message.includes('Dibatalkan')) {
+          return;
+        }
+        console.error('ZIP generation error:', err);
+        alert('Terjadi kesalahan saat membuat ZIP: ' + err.message);
+        zipProgressView.style.display = 'none';
+        zipOptionsView.style.display = 'block';
+      }
+    }
+
+    function triggerLastBlobDownload() {
+      if (!lastGeneratedBlob) return;
+      if (typeof saveAs === 'function') {
+        saveAs(lastGeneratedBlob, lastGeneratedFileName);
+      } else {
+        const blobUrl = URL.createObjectURL(lastGeneratedBlob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = lastGeneratedFileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      }
+    }
+
+    // Single session ZIP download directly from inside session modal
+    async function downloadSingleSessionZip(sessionId, triggerBtn) {
+      try {
+        const btn = triggerBtn || (typeof event !== 'undefined' ? event?.target?.closest('button') : null);
+        const originalText = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span>Menyiapkan ZIP...</span>';
+        }
+
+        const payload = await fetchSessionDetailDirect(sessionId);
+        if (!payload.success || !payload.data) {
+          throw new Error('Gagal mengambil data sesi');
+        }
+
+        const session = payload.data;
+        const eventTitle = session.eventName || cachedEventInfo?.name || 'Berkisah';
+        const zipTitle = `${sanitizeFileName(eventTitle)}_Sesi_${sessionId}`;
+        
+        await startZipGeneration([session], zipTitle);
+
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        }
+      } catch (e) {
+        alert('Gagal mengunduh ZIP sesi ini: ' + e.message);
+      }
+    }
+  </script>
+</body>
+</html>

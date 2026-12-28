@@ -18,4 +18,4 @@ Folder ini berisi **khusus halaman customer** (statis HTML/JS/CSS — 0% beban k
    - **Aplikasi Desktop Photobooth** → Pengaturan → **Customer Softfile URL (GitHub Pages)** → **Simpan URL**
    - **Aplikasi Android** → Ikon Gear (Pengaturan) → **Customer Softfile URL (GitHub Pages)** → **Simpan**
 
-Setelah disimpan, **Backend URL (Admin)** tetap memakai `https://berkisah-five.vercel.app`, sementara semua QR Code & link share untuk customer otomatis mengarah ke GitHub Pages (dengan auto-boost **Live Softfile Server** saat booth buka).
+Setelah disimpan, **Backend URL (Admin)** tetap memakai `https://berkisah-five.vercel.app`, sementara semua QR Code & link share untuk customer otomatis mengarah ke `https://berkisah.my.id` (dengan auto-boost **Live Softfile Server** saat booth buka).

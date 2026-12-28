@@ -1132,7 +1132,7 @@
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const tm = ctrl ? setTimeout(() => ctrl.abort(), 1800) : null;
         try {
-          const res = await fetch(`https://pub-ba80797a08604808ac805729f15d0522.r2.dev/live-booths/${bid}.json?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl ? ctrl.signal : undefined });
+          const res = await fetch(`https://media.berkisah.my.id/live-booths/${bid}.json?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl ? ctrl.signal : undefined });
           if (!res.ok) throw new Error('not ok');
           const d = await res.json();
           if (d?.online && /^https:\/\/[a-z0-9.-]+/i.test(String(d?.publicUrl || '')) && (Date.now() - Number(d?.updatedAt || 0)) < 12 * 60 * 1000) {
@@ -1151,6 +1151,7 @@
       if (res.includes('i.ibb.co') && !res.includes('i.ibb.co.com')) {
         res = res.replace('i.ibb.co', 'i.ibb.co.com');
       }
+      res = res.replace(/^https?:\/\/pub-(?:ba80797a08604808ac805729f15d0522|4847a1358be24808ac805729f15d0522)\.r2\.dev(?=\/|$)/i, 'https://media.berkisah.my.id');
       return res;
     }
 
@@ -1202,7 +1203,7 @@
     }
 
     async function fetchDisplayFromR2Index() {
-      const res = await fetch(`https://pub-ba80797a08604808ac805729f15d0522.r2.dev/display-sessions/index.json?t=${Math.floor(Date.now() / 15000)}`, { cache: 'no-store' });
+      const res = await fetch(`https://media.berkisah.my.id/display-sessions/index.json?t=${Math.floor(Date.now() / 15000)}`, { cache: 'no-store' });
       if (!res.ok) return [];
       const arr = await res.json().catch(() => []);
       return Array.isArray(arr) ? arr.map(mapDisplayRow).filter((s) => s.sessionId) : [];
@@ -1244,8 +1245,35 @@
     }
 
     async function fetchDisplaySessionDetail(sessionId) {
+      const enrichFromPhotoSessionsIfMissing = async (item) => {
+        if (!item || item.liveCompositeUrl) return item;
+        try {
+          const psRes = await supabaseGet(
+            `photo_sessions?session_id=eq.${encodeURIComponent(sessionId)}&select=match_data,gif_url&limit=1`
+          );
+          const psRows = await psRes.json();
+          const ps = Array.isArray(psRows) && psRows[0] ? psRows[0] : null;
+          const psLive = ps && ps.match_data && typeof ps.match_data.liveCompositeUrl === 'string'
+            ? cleanMediaUrl(ps.match_data.liveCompositeUrl.trim())
+            : '';
+          if (psLive) {
+            const merged = {
+              ...item,
+              liveCompositeUrl: psLive,
+              gifUrl: item.gifUrl || cleanMediaUrl(ps.gif_url || null),
+              animationMode: (ps.match_data && ps.match_data.animationMode) || (item.gifUrl ? 'both' : 'live_photo'),
+              matchData: { ...(item.matchData || {}), ...(ps.match_data || {}), liveCompositeUrl: psLive }
+            };
+            loadedSessionsMap.set(sessionId, merged);
+            return merged;
+          }
+        } catch (_) {}
+        return item;
+      };
+
       if (loadedSessionsMap.has(sessionId)) {
-        return { success: true, data: loadedSessionsMap.get(sessionId) };
+        const cached = loadedSessionsMap.get(sessionId);
+        return { success: true, data: await enrichFromPhotoSessionsIfMissing(cached) };
       }
       try {
         const res = await supabaseGet(
@@ -1253,12 +1281,12 @@
         );
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length > 0) {
-          return { success: true, data: mapDisplayRow(rows[0]) };
+          return { success: true, data: await enrichFromPhotoSessionsIfMissing(mapDisplayRow(rows[0])) };
         }
       } catch (_) {}
       const allItems = await fetchDisplayFromR2Index().catch(() => []);
       const found = allItems.find((s) => s.sessionId === sessionId);
-      return found ? { success: true, data: found } : { success: false, error: 'Sesi display tidak ditemukan' };
+      return found ? { success: true, data: await enrichFromPhotoSessionsIfMissing(found) } : { success: false, error: 'Sesi display tidak ditemukan' };
     }
 
     async function loadMore() {

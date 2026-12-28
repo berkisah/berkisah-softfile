@@ -1067,7 +1067,7 @@
                 return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//i.test(url);
             };
 
-            const R2_PUBLIC_BASE = 'https://pub-ba80797a08604808ac805729f15d0522.r2.dev';
+            const R2_PUBLIC_BASE = 'https://media.berkisah.my.id';
             const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
             const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
             const R2_PROXY_BASE = (window.BERKISAH_R2_PROXY_URL || localStorage.getItem('berkisah_r2_proxy_url') || '').trim().replace(/\/+$/, '');
@@ -1078,6 +1078,7 @@
                 if (res.includes('i.ibb.co') && !res.includes('i.ibb.co.com')) {
                     res = res.replace('i.ibb.co', 'i.ibb.co.com');
                 }
+                res = res.replace(/^https?:\/\/pub-(?:ba80797a08604808ac805729f15d0522|4847a1358be24808ac805729f15d0522)\.r2\.dev(?=\/|$)/i, 'https://media.berkisah.my.id');
                 return res;
             };
 

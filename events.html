@@ -103,6 +103,11 @@
     const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
     const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
 
+    function cleanMediaUrl(u) {
+      if (!u || typeof u !== 'string') return u;
+      return u.trim().replace(/^https?:\/\/pub-(?:ba80797a08604808ac805729f15d0522|4847a1358be24808ac805729f15d0522)\.r2\.dev(?=\/|$)/i, 'https://media.berkisah.my.id');
+    }
+
     async function fetchEventsDirect() {
       try {
         const headers = {
@@ -139,7 +144,7 @@
             eventId: id,
             eventName: s.event_name || ev.name,
             timestamp: s.timestamp_ms || Date.now(),
-            compositeUrl: s.composite_url
+            compositeUrl: cleanMediaUrl(s.composite_url)
           });
         });
         const savedIds = new Set((evRows || []).map(e => e.id));

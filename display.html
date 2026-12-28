@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Display Galeri - Berkisah</title>
-  <link rel="stylesheet" href="/style.css">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <script src="./assets/jszip.min.js"></script>
   <script src="./assets/FileSaver.min.js"></script>
@@ -27,6 +26,15 @@
       --shadow-sm: 0 4px 12px rgba(100, 13, 13, 0.04);
       --shadow-md: 0 12px 24px rgba(100, 13, 13, 0.08);
       --transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     body {
@@ -78,7 +86,7 @@
 
     .session-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 28px;
     }
 
@@ -86,6 +94,7 @@
       background: var(--card-bg);
       border-radius: 16px;
       overflow: hidden;
+      min-width: 0;
       text-decoration: none;
       color: inherit;
       border: 1px solid var(--border-color);
@@ -222,10 +231,9 @@
 
     .session-modal {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       background: rgba(30, 4, 4, 0.95);
       backdrop-filter: blur(10px);
       z-index: 1000;
@@ -233,6 +241,7 @@
       opacity: 0;
       transition: opacity 0.3s ease;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 40px 20px;
       box-sizing: border-box;
     }
@@ -465,15 +474,22 @@
 
     @media (max-width: 1024px) {
       .session-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 24px;
       }
     }
 
     @media (max-width: 768px) {
       .modal-grid {
-        grid-template-columns: 1fr;
-        gap: 16px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        width: 100%;
+      }
+      .modal-item {
+        min-width: 0;
+        width: 100%;
+        padding: 10px;
+        border-radius: 18px;
       }
       .modal-item.featured,
       .modal-item.live,
@@ -485,41 +501,85 @@
         grid-column: 1 / -1;
         grid-row: auto;
       }
-      .modal-item.live .modal-item-wrapper {
+      .modal-item-wrapper {
+        height: auto;
+        border-radius: 12px;
+      }
+      .modal-item.featured .modal-item-wrapper {
         aspect-ratio: 2/3;
+        max-height: 66vh;
+      }
+      .modal-item.live .modal-item-wrapper,
+      .modal-item.gif .modal-item-wrapper,
+      .modal-item.original .modal-item-wrapper {
+        aspect-ratio: 4/5;
+        max-height: 55vh;
       }
       .modal-btn {
-        bottom: 10px;
-        padding: 6px 12px;
-        font-size: 0.7rem;
+        position: static;
+        transform: none;
+        width: 100%;
+        margin-top: 10px;
+        padding: 11px 14px;
+        border-radius: 12px;
+        font-size: 0.84rem;
+        text-align: center;
+        box-shadow: none;
+      }
+      .modal-btn:hover {
+        transform: none;
+      }
+      .modal-close {
+        top: 14px;
+        right: 14px;
+        width: 40px;
+        height: 40px;
+        font-size: 22px;
+        background: rgba(20, 4, 4, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.35);
       }
       .session-modal {
-        padding: 60px 12px 20px;
+        padding: 66px 14px 32px;
       }
-      .event-hero {
-        padding: 40px 20px 30px;
-      }
-      .event-container {
-        padding: 24px 16px;
-      }
-      .session-grid {
-        grid-template-columns: repeat(2, 1fr);
+      .modal-content-area {
+        width: 100%;
+        max-width: 100%;
         gap: 16px;
       }
+      .event-hero {
+        padding: 28px 16px 22px;
+      }
+      .event-title {
+        font-size: clamp(1.85rem, 7.5vw, 2.7rem);
+        word-break: break-word;
+      }
+      .event-container {
+        width: 100%;
+        padding: 20px 14px;
+      }
+      .session-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        width: 100%;
+      }
+      .session-card {
+        border-radius: 14px;
+      }
       .session-card:hover {
-        transform: translateY(-4px);
+        transform: none;
       }
       .view-btn {
         display: none;
       }
       .card-content {
-        padding: 12px;
+        padding: 10px 10px 12px;
+        min-width: 0;
       }
       .session-id {
-        font-size: 0.85rem;
+        font-size: 0.78rem;
       }
       .session-date {
-        font-size: 0.7rem;
+        font-size: 0.72rem;
       }
     }
 

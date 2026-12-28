@@ -1170,7 +1170,7 @@
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const tm = ctrl ? setTimeout(() => ctrl.abort(), 1800) : null;
         try {
-          const res = await fetch(`https://pub-4847a1358be248a8914f26b3cd796bc8.r2.dev/live-booths/${bid}.json?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl ? ctrl.signal : undefined });
+          const res = await fetch(`https://pub-ba80797a08604808ac805729f15d0522.r2.dev/live-booths/${bid}.json?t=${Math.floor(Date.now() / 60000)}`, { signal: ctrl ? ctrl.signal : undefined });
           if (!res.ok) throw new Error('not ok');
           const d = await res.json();
           if (d?.online && /^https:\/\/[a-z0-9.-]+/i.test(String(d?.publicUrl || '')) && (Date.now() - Number(d?.updatedAt || 0)) < 12 * 60 * 1000) {

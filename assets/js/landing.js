@@ -678,15 +678,13 @@
     const origEl = document.getElementById('showcase-orig-img');
     const gifEl = document.getElementById('showcase-gif-img');
 
-    if (videoEl && mainLive && window.innerWidth >= 900) {
+    if (videoEl && mainLive) {
       videoEl.poster = optImg(mainLive.compositeUrl, 640, 78);
       if (mainLive.liveCompositeUrl && videoEl.src !== mainLive.liveCompositeUrl) {
         videoEl.src = mainLive.liveCompositeUrl;
         videoEl.load();
       }
       videoEl.play().catch(() => {});
-    } else if (videoEl) {
-      videoEl.pause();
     }
     if (origEl && mainLive) {
       const origRaw = (mainLive.originalsUrls && mainLive.originalsUrls[0]) || mainLive.compositeUrl;
@@ -821,8 +819,8 @@
       scrollRaf = 0;
       const vh = cachedVh;
 
-      // 1) Pure GPU-composited transform on Showcase Trio (#product) on desktop only
-      if (showcaseTrack && showcaseFrame && cachedVw >= 900) {
+      // 1) Pure GPU-composited transform on Showcase Trio (#product) — zero width/height reflow
+      if (showcaseTrack && showcaseFrame) {
         const rect = showcaseTrack.getBoundingClientRect();
         const totalDist = Math.max(1, rect.height - vh);
         const progress = Math.max(0, Math.min(1, -rect.top / totalDist));

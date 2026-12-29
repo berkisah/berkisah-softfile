@@ -764,7 +764,7 @@ html.dark .brand-logo-img {
 
 @media (max-width: 899px) {
   .showcase-track {
-    display: none;
+    height: 155svh;
   }
 }
 
@@ -791,7 +791,7 @@ html.dark .brand-logo-img {
   color: var(--foreground);
   white-space: nowrap;
   z-index: 2;
-  transform: translateY(var(--showcase-y, 176px));
+  transform: translate3d(0, var(--showcase-y, 176px), 0);
   transition: opacity 0.15s var(--ease-fast);
 }
 
@@ -806,6 +806,8 @@ html.dark .brand-logo-img {
   border: 1px solid color-mix(in srgb, var(--surface-foreground) 16%, transparent);
   box-shadow: var(--shadow-md);
   cursor: pointer;
+  contain: layout paint style;
+  backface-visibility: hidden;
   transform-origin: center bottom;
   transform: translate3d(0, var(--showcase-y, 176px), 0) scale(var(--showcase-s, 0.55));
   will-change: transform;

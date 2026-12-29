@@ -966,73 +966,8 @@
   }
 
   // ------------------------------------------------------------------------
-  // 5. Pricing Switcher & Mobile Drawer
+  // 5. Mobile Drawer
   // ------------------------------------------------------------------------
-  const PRICING = {
-    'open-air': {
-      label: 'Event Booth (Open Air)',
-      '2h': { essential: 'Rp1.800.000', signature: 'Rp2.200.000', note: '/ 2 jam' },
-      '3h': { essential: 'Rp2.150.000', signature: 'Rp2.500.000', note: '/ 3 jam' },
-      '4h': { essential: 'Rp2.500.000', signature: 'Rp2.900.000', note: '/ 4 jam+' }
-    },
-    wooden: {
-      label: 'Enclosed Wooden Booth',
-      '2h': { essential: 'Rp2.300.000', signature: 'Rp2.750.000', note: '/ 2 jam' },
-      '3h': { essential: 'Rp2.650.000', signature: 'Rp3.100.000', note: '/ 3 jam' },
-      '4h': { essential: 'Rp3.000.000', signature: 'Rp3.500.000', note: '/ 4 jam+' }
-    }
-  };
-
-  let activeBooth = 'open-air';
-  let activeDur = '2h';
-
-  function updatePricing() {
-    const tier = PRICING[activeBooth][activeDur];
-    const boothLabel = PRICING[activeBooth].label;
-
-    const elEss = document.getElementById('price-essential');
-    const elSig = document.getElementById('price-signature');
-    const dEss = document.getElementById('dur-essential');
-    const dSig = document.getElementById('dur-signature');
-    const dCorp = document.getElementById('dur-corporate');
-
-    if (elEss) elEss.textContent = tier.essential;
-    if (elSig) elSig.textContent = tier.signature;
-    if (dEss) dEss.textContent = tier.note;
-    if (dSig) dSig.textContent = tier.note;
-    if (dCorp) dCorp.textContent = activeDur === '4h' ? '/ 4 jam+' : tier.note;
-
-    const durLabel = activeDur === '2h' ? '2 Jam' : activeDur === '3h' ? '3 Jam' : '4 Jam+';
-    document.querySelectorAll('.package-cta').forEach((cta) => {
-      const pkg = cta.dataset.package || 'Paket Photobooth';
-      cta.href = buildWaLink(
-        `Halo Berkisah Photobooth, saya tertarik booking ${pkg} (${boothLabel}, durasi ${durLabel}). Mohon info ketersediaan tanggalnya.`
-      );
-      cta.target = '_blank';
-      cta.rel = 'noopener noreferrer';
-    });
-  }
-
-  function initPricing() {
-    document.querySelectorAll('[data-booth]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeBooth = btn.dataset.booth;
-        document.querySelectorAll('[data-booth]').forEach((b) => b.classList.toggle('is-active', b === btn));
-        updatePricing();
-      });
-    });
-
-    document.querySelectorAll('[data-duration]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeDur = btn.dataset.duration;
-        document.querySelectorAll('[data-duration]').forEach((b) => b.classList.toggle('is-active', b === btn));
-        updatePricing();
-      });
-    });
-
-    updatePricing();
-  }
-
   function openDrawer() {
     const d = document.getElementById('mobile-drawer');
     if (!d) return;
@@ -1070,7 +1005,6 @@
   initStudioControls();
   initGalleryControls();
   initLightbox();
-  initPricing();
   initDrawer();
 
   // Live fetch all 96+ sessions from Display database

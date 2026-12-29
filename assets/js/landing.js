@@ -785,7 +785,7 @@
         const startW = Math.min(400, vw * 0.86);
         const endW = Math.min(1360, vw - (vw >= 1024 ? 80 : 32));
         const startH = 260;
-        const endH = Math.min(760, vh * 0.82);
+        const endH = vw < 900 ? Math.min(540, Math.round(endW * 1.48)) : Math.min(760, vh * 0.82);
 
         const curW = startW + (endW - startW) * eased;
         const curH = startH + (endH - startH) * eased;

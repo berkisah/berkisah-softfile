@@ -968,7 +968,7 @@
       <button type="button" class="pose-thumb-btn ${idx === activePoseIndex ? 'is-active' : ''}" data-pose-idx="${idx}" aria-label="Lihat Pose ${idx + 1}">
         <img src="${escapeHtml(optImg(u, 140, 70))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
       </button>
-    `).join('') + `<span class="pose-count-label">Canon 60D</span>`;
+    `).join('') + `<span class="pose-count-label">Canon 70d</span>`;
   }
 
   function selectStudioSession(sessionId) {

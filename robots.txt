@@ -3,5 +3,6 @@ Allow: /
 Disallow: /admin.html
 Disallow: /invoice.html
 Disallow: /orders.html
+Disallow: /events.html
 
 Sitemap: https://berkisah.my.id/sitemap.xml

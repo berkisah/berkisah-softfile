@@ -456,8 +456,8 @@
     });
 
     function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.clientWidth || window.innerWidth;
+      const dpr = w < 768 ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 2);
       const h = canvas.clientHeight || window.innerHeight;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -465,6 +465,7 @@
     }
 
     let rafId = 0;
+    let isHeroVisible = true;
     const startTime = performance.now();
 
     function frame(now) {
@@ -549,8 +550,10 @@
         ctx.restore();
       });
 
-      if (!prefersReducedMotion) {
+      if (!prefersReducedMotion && isHeroVisible) {
         rafId = requestAnimationFrame(frame);
+      } else {
+        rafId = 0;
       }
     }
 
@@ -560,6 +563,19 @@
       tiles.forEach((t) => t.img.addEventListener('load', () => frame(performance.now()), { once: true }));
       frame(performance.now());
     } else {
+      const heroEl = document.getElementById('hero');
+      if (heroEl && 'IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          isHeroVisible = entries[0]?.isIntersecting ?? true;
+          if (isHeroVisible && !rafId) {
+            rafId = requestAnimationFrame(frame);
+          } else if (!isHeroVisible && rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        }, { threshold: 0.01 });
+        io.observe(heroEl);
+      }
       rafId = requestAnimationFrame(frame);
     }
     window.addEventListener('beforeunload', () => cancelAnimationFrame(rafId));
@@ -771,32 +787,53 @@
     const showcaseLabel = document.getElementById('showcase-label');
     const showcasePill = document.getElementById('showcase-scroll-pill');
 
-    function onScroll() {
-      const vh = window.innerHeight || 900;
-      const vw = window.innerWidth || 1440;
+    let cachedVw = window.innerWidth || 1440;
+    let cachedVh = window.innerHeight || 900;
+    let endW = 400;
+    let endH = 540;
+    let startScale = 0.55;
+    let startY = 176;
+    let scrollRaf = 0;
 
-      // 1) Expanding Showcase Trio (#product)
+    function measureShowcase(force) {
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      // Ignore vertical URL-bar jitter on mobile when width stays identical
+      if (!force && vw < 900 && vw === cachedVw) return;
+      cachedVw = vw;
+      cachedVh = vh;
+
+      endW = Math.min(1360, vw - (vw >= 1024 ? 80 : 32));
+      endH = vw < 900 ? Math.min(540, Math.round(endW * 1.48)) : Math.min(760, Math.round(vh * 0.82));
+      const startW = Math.min(400, vw * 0.86);
+      startScale = vw < 900 ? Math.max(0.68, Math.min(0.76, startW / endW)) : Math.max(0.32, startW / endW);
+      startY = vw < 900 ? Math.max(220, Math.round(endH * startScale - 135)) : 176;
+
+      if (showcaseFrame) {
+        showcaseFrame.style.setProperty('--showcase-end-w', `${Math.round(endW)}px`);
+        showcaseFrame.style.setProperty('--showcase-end-h', `${Math.round(endH)}px`);
+      }
+    }
+
+    function updateFrame() {
+      scrollRaf = 0;
+      const vh = cachedVh;
+
+      // 1) Pure GPU-composited transform on Showcase Trio (#product) — zero width/height reflow
       if (showcaseTrack && showcaseFrame) {
         const rect = showcaseTrack.getBoundingClientRect();
         const totalDist = Math.max(1, rect.height - vh);
         const progress = Math.max(0, Math.min(1, -rect.top / totalDist));
         const eased = 1 - Math.pow(1 - progress, 2.2);
 
-        const startW = Math.min(400, vw * 0.86);
-        const endW = Math.min(1360, vw - (vw >= 1024 ? 80 : 32));
-        const startH = 260;
-        const endH = vw < 900 ? Math.min(540, Math.round(endW * 1.48)) : Math.min(760, vh * 0.82);
+        const curScale = startScale + (1 - startScale) * eased;
+        const curY = (1 - eased) * startY;
 
-        const curW = startW + (endW - startW) * eased;
-        const curH = startH + (endH - startH) * eased;
-        const curY = (1 - eased) * 176;
-
-        showcaseFrame.style.setProperty('--showcase-w', `${Math.round(curW)}px`);
-        showcaseFrame.style.setProperty('--showcase-h', `${Math.round(curH)}px`);
-        showcaseFrame.style.setProperty('--showcase-y', `${Math.round(curY)}px`);
+        showcaseFrame.style.setProperty('--showcase-s', curScale.toFixed(4));
+        showcaseFrame.style.setProperty('--showcase-y', `${curY.toFixed(1)}px`);
 
         if (showcaseLabel) {
-          showcaseLabel.style.setProperty('--showcase-y', `${Math.round(curY)}px`);
+          showcaseLabel.style.setProperty('--showcase-y', `${curY.toFixed(1)}px`);
           showcaseLabel.style.opacity = String(Math.max(0, 1 - progress * 5));
         }
         if (showcasePill) {
@@ -817,9 +854,19 @@
       }
     }
 
+    function onScroll() {
+      if (!scrollRaf) {
+        scrollRaf = requestAnimationFrame(updateFrame);
+      }
+    }
+
+    measureShowcase(true);
+    updateFrame();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    onScroll();
+    window.addEventListener('resize', () => {
+      measureShowcase(false);
+      onScroll();
+    }, { passive: true });
   }
 
   // ------------------------------------------------------------------------
@@ -1377,7 +1424,7 @@
     const origs = session.originalsUrls || [];
 
     if (lightboxTab === 'composite') {
-      const src = optImg(session.compositeUrl, 1200, 84);
+      const src = optImg(session.compositeUrl, 860, 80);
       body.innerHTML = `
         <div class="lb-single-stage">
           <img src="${escapeHtml(src)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" onerror="window.__berkisahImgFallback(this)">

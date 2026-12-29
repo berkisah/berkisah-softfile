@@ -3,18 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Daftar Acara &amp; Dokumentasi Event — Berkisah Photobooth Semarang</title>
-  <meta name="description" content="Daftar acara dan dokumentasi sesi foto Berkisah Photobooth: wedding, engagement, wisuda, dan corporate gathering di Semarang, Jawa Tengah &amp; Yogyakarta.">
-  <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="https://berkisah.my.id/events.html">
-  <meta property="og:type" content="website">
-  <meta property="og:locale" content="id_ID">
-  <meta property="og:site_name" content="Berkisah Photobooth">
-  <meta property="og:url" content="https://berkisah.my.id/events.html">
-  <meta property="og:title" content="Daftar Acara — Berkisah Photobooth Semarang">
-  <meta property="og:description" content="Portal arsip event dan dokumentasi photobooth DSLR Berkisah untuk wedding, corporate, dan acara komunitas.">
-  <meta property="og:image" content="https://berkisah.my.id/assets/og-cover.jpg">
-  <meta name="twitter:card" content="summary_large_image">
+  <title>Galeri Event — Berkisah Photobooth</title>
+  <meta name="description" content="Halaman dokumentasi khusus satu acara tertentu dari Berkisah Photobooth.">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="apple-touch-icon" href="./assets/logo_berkisah.png">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
@@ -22,67 +13,48 @@
     *, *::before, *::after { box-sizing: border-box; }
     html, body { max-width: 100%; overflow-x: hidden; }
     body { padding: 28px; margin: 0; font-family: 'Outfit', sans-serif; background: #fbf9f4; color: #333; min-height: 100vh; }
-    .download-btn { background: linear-gradient(135deg, #640d0d 0%, #8b1212 100%); color: #fff; border: none; border-radius: 999px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .download-btn { background: linear-gradient(135deg, #640d0d 0%, #8b1212 100%); color: #fff; border: none; border-radius: 999px; font-weight: 700; cursor: pointer; font-family: inherit; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; padding: 12px 22px; font-size: 0.92rem; }
+    .ghost-btn { background: #fff; color: #640d0d; border: 1px solid rgba(100,13,13,0.2); border-radius: 999px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; padding: 12px 22px; font-size: 0.92rem; }
     .events-page { width: min(1180px, 100%); margin: 0 auto; position: relative; z-index: 2; }
     .events-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 28px; }
-    .events-title { font-family: 'Playfair Display', serif; color: #640d0d; font-size: clamp(2rem, 5vw, 3.5rem); margin: 0; line-height: 1.1; }
-    .events-subtitle { color: rgba(44,5,5,.62); font-weight: 700; text-transform: uppercase; letter-spacing: .08rem; margin-top: 4px; }
-    .event-card { background: rgba(255,255,255,.82); border: 1px solid rgba(100,13,13,.1); border-radius: 24px; padding: 28px; margin-bottom: 24px; box-shadow: 0 14px 34px rgba(100,13,13,.08); }
+    .events-title { font-family: 'Playfair Display', serif; color: #640d0d; font-size: clamp(2rem, 5vw, 3.2rem); margin: 0; line-height: 1.1; }
+    .events-subtitle { color: rgba(44,5,5,.62); font-weight: 700; text-transform: uppercase; letter-spacing: .08rem; margin-top: 6px; font-size: 0.85rem; }
+    .event-card { background: rgba(255,255,255,.86); border: 1px solid rgba(100,13,13,.1); border-radius: 24px; padding: 28px; margin-bottom: 24px; box-shadow: 0 14px 34px rgba(100,13,13,.08); }
     .event-card-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 20px; border-bottom: 1px dashed rgba(100, 13, 13, 0.08); padding-bottom: 12px; }
     .event-name { color: #640d0d; font-size: 1.45rem; font-weight: 850; }
     .event-count { border-radius: 999px; background: rgba(100,13,13,.08); color: #640d0d; padding: 8px 16px; font-weight: 850; font-size: .84rem; }
     .session-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px; }
     .session-card { color: inherit; text-decoration: none; border-radius: 16px; overflow: hidden; background: #fffdf8; border: 1px solid rgba(100,13,13,.08); display: block; transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease; }
     .session-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 12px 24px rgba(100, 13, 13, 0.08); }
-    .session-card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; background: #f3eadc; transition: filter 0.3s ease; }
-    .session-card:hover img { filter: brightness(1.02); }
+    .session-card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; background: #f3eadc; }
     .session-card-meta { padding: 12px 14px; }
     .session-id { color: #640d0d; font-weight: 850; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .session-date { color: rgba(44,5,5,.58); font-size: .75rem; margin-top: 3px; }
+    .restricted-card { background: rgba(255,255,255,.92); border: 1px solid rgba(100,13,13,.12); border-radius: 24px; padding: 36px 28px; text-align: center; max-width: 580px; margin: 40px auto; box-shadow: 0 14px 34px rgba(100,13,13,.08); }
+    .restricted-card h2 { font-family: 'Playfair Display', serif; color: #640d0d; margin: 0 0 10px; font-size: 1.75rem; }
+    .restricted-card p { color: #555; line-height: 1.6; margin: 0 0 24px; }
+    .restricted-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
     .empty { color: rgba(44,5,5,.6); font-weight: 700; padding: 40px 0; text-align: center; }
 
     @media (max-width: 768px) {
       body { padding: 20px 16px; }
-      .events-header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 16px;
-        margin-bottom: 20px;
-      }
-      .events-header button {
-        width: 100%;
-        justify-content: center;
-      }
-      .event-card {
-        padding: 20px 16px;
-        margin-bottom: 16px;
-        border-radius: 20px;
-      }
-      .event-card-head {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
-        padding-bottom: 8px;
-      }
-      .event-count {
-        align-self: flex-start;
-      }
-      .session-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-      }
+      .events-header { flex-direction: column; align-items: stretch; gap: 16px; margin-bottom: 20px; }
+      .events-header button { width: 100%; justify-content: center; }
+      .event-card { padding: 20px 16px; margin-bottom: 16px; border-radius: 20px; }
+      .event-card-head { flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 8px; }
+      .event-count { align-self: flex-start; }
+      .session-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     }
   </style>
 </head>
 <body>
-  <div class="stars-container" id="stars"></div>
   <main class="events-page">
     <header class="events-header">
       <div>
-        <h1 class="events-title">berkisah. events</h1>
-        <div class="events-subtitle" id="events-subtitle">Memuat event...</div>
+        <h1 class="events-title" id="page-title">berkisah. event</h1>
+        <div class="events-subtitle" id="events-subtitle">Galeri khusus acara</div>
       </div>
-      <button class="download-btn" id="refresh-btn" style="width:auto;padding:14px 20px;">REFRESH</button>
+      <button class="download-btn" id="refresh-btn" style="display:none;width:auto;padding:12px 20px;">REFRESH</button>
     </header>
     <section id="events-list"></section>
   </main>
@@ -90,28 +62,22 @@
   <script>
     const eventsList = document.getElementById('events-list');
     const subtitle = document.getElementById('events-subtitle');
+    const pageTitle = document.getElementById('page-title');
     const refreshBtn = document.getElementById('refresh-btn');
     const fmtDate = (ts) => new Date(ts).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+    const params = new URLSearchParams(window.location.search);
+    const requestedEventKey = (params.get('id') || params.get('event') || params.get('slug') || '').trim();
 
     const optimizeImg = (url, width = 300) => {
       if (!url) return '';
       if (url.includes('wsrv.nl')) return url;
       try {
-        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&output=webp&q=50&il=1`;
+        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&output=webp&q=55&il=1`;
       } catch (e) {
         return url;
       }
     };
-
-    for (let i = 0; i < 18; i++) {
-      const star = document.createElement('div');
-      star.className = 'star';
-      star.style.left = `${Math.random() * 100}%`;
-      star.style.top = `${Math.random() * 100}%`;
-      star.style.animationDelay = `${Math.random() * 5}s`;
-      star.style.setProperty('--star-scale', 0.5 + Math.random() * 0.8);
-      document.getElementById('stars').appendChild(star);
-    }
 
     const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
     const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
@@ -121,123 +87,127 @@
       return u.trim().replace(/^https?:\/\/pub-(?:ba80797a08604808ac805729f15d0522|4847a1358be24808ac805729f15d0522)\.r2\.dev(?=\/|$)/i, 'https://media.berkisah.my.id');
     }
 
-    async function fetchEventsDirect() {
-      try {
-        const headers = {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-        };
-        const [evRes, sessRes] = await Promise.all([
-          fetch(`${SUPABASE_REST_URL}/events?select=id,name,slug,template_ids,created_at_ms,updated_at_ms&order=updated_at_ms.desc&limit=1000`, { headers }),
-          fetch(`${SUPABASE_REST_URL}/photo_sessions?select=session_id,event_id,event_name,timestamp_ms,composite_url&order=timestamp_ms.desc&limit=2000`, { headers })
-        ]);
-        if (!evRes.ok || !sessRes.ok) throw new Error('Supabase REST unavailable');
-        const [evRows, sessRows] = await Promise.all([evRes.json(), sessRes.json()]);
-        const eventMap = new Map();
-        (evRows || []).forEach(r => {
-          eventMap.set(r.id, {
-            id: r.id,
-            name: r.name || 'Untitled Event',
-            slug: r.slug || r.id,
-            createdAt: r.created_at_ms || 0,
-            updatedAt: r.updated_at_ms || 0,
-            sessionCount: 0,
-            sessions: []
-          });
-        });
-        (sessRows || []).forEach(s => {
-          const id = s.event_id || 'default';
-          if (!eventMap.has(id)) {
-            eventMap.set(id, { id, name: s.event_name || 'Default Event', slug: id, sessionCount: 0, sessions: [] });
-          }
-          const ev = eventMap.get(id);
-          ev.sessionCount += 1;
-          ev.sessions.push({
-            sessionId: s.session_id,
-            eventId: id,
-            eventName: s.event_name || ev.name,
-            timestamp: s.timestamp_ms || Date.now(),
-            compositeUrl: cleanMediaUrl(s.composite_url)
-          });
-        });
-        const savedIds = new Set((evRows || []).map(e => e.id));
-        const events = Array.from(eventMap.values())
-          .filter(e => e.sessionCount > 0 || savedIds.has(e.id))
-          .sort((a, b) => (b.createdAt || b.sessions[0]?.timestamp || b.updatedAt || 0) - (a.createdAt || a.sessions[0]?.timestamp || a.updatedAt || 0));
-        return {
-          success: true,
-          stats: { totalEvents: events.length, totalSessions: (sessRows || []).length },
-          events
-        };
-      } catch (err) {
-        throw new Error(err?.message || 'Gagal memuat event');
-      }
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    async function loadEvents() {
-      eventsList.innerHTML = '<div class="empty">Memuat daftar event dan sesi foto...</div>';
-      const payload = await fetchEventsDirect();
-      subtitle.textContent = `${payload.stats.totalEvents} event • ${payload.stats.totalSessions} sesi foto`;
+    function renderRestrictedNotice() {
+      subtitle.textContent = 'Akses terbatas · Tautan event diperlukan';
+      refreshBtn.style.display = 'none';
+      eventsList.innerHTML = `
+        <div class="restricted-card">
+          <h2>Halaman Khusus Event Tertentu</h2>
+          <p>Daftar seluruh acara klien bersifat privat. Silakan buka tautan galeri atau pindai QR Code khusus yang dibagikan pada acara Anda.</p>
+          <div class="restricted-actions">
+            <a href="./index.html" class="download-btn">Kembali ke Beranda</a>
+            <a href="./display.html" class="ghost-btn">Buka Showcase Display</a>
+          </div>
+        </div>
+      `;
+    }
 
-      if (!payload.events.length) {
-        eventsList.innerHTML = '<div class="empty">Belum ada event atau sesi foto.</div>';
+    async function fetchSingleEvent(eventKey) {
+      const headers = {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      };
+      const safeKey = encodeURIComponent(eventKey);
+      const evRes = await fetch(
+        `${SUPABASE_REST_URL}/events?select=id,name,slug,created_at_ms,updated_at_ms&or=(id.eq.${safeKey},slug.eq.${safeKey})&limit=1`,
+        { headers }
+      );
+      if (!evRes.ok) throw new Error('Gagal memuat data event');
+      const evRows = await evRes.json();
+      const ev = Array.isArray(evRows) && evRows[0] ? evRows[0] : null;
+      const targetEventId = ev ? ev.id : eventKey;
+
+      const sessRes = await fetch(
+        `${SUPABASE_REST_URL}/photo_sessions?select=session_id,event_id,event_name,timestamp_ms,composite_url&event_id=eq.${encodeURIComponent(targetEventId)}&order=timestamp_ms.desc&limit=500`,
+        { headers }
+      );
+      if (!sessRes.ok) throw new Error('Gagal memuat sesi acara');
+      const sessRows = await sessRes.json();
+      const sessions = (Array.isArray(sessRows) ? sessRows : []).map((s) => ({
+        sessionId: s.session_id,
+        eventId: s.event_id || targetEventId,
+        eventName: s.event_name || (ev && ev.name) || 'Galeri Event',
+        timestamp: s.timestamp_ms || Date.now(),
+        compositeUrl: cleanMediaUrl(s.composite_url)
+      }));
+
+      if (!ev && sessions.length === 0) {
+        return null;
+      }
+
+      return {
+        id: targetEventId,
+        name: (ev && ev.name) || sessions[0]?.eventName || 'Galeri Event',
+        sessionCount: sessions.length,
+        sessions
+      };
+    }
+
+    async function loadSingleEvent() {
+      if (!requestedEventKey) {
+        renderRestrictedNotice();
         return;
       }
 
-      eventsList.innerHTML = payload.events.map(event => `
+      refreshBtn.style.display = 'inline-flex';
+      eventsList.innerHTML = '<div class="empty">Memuat galeri acara...</div>';
+
+      const event = await fetchSingleEvent(requestedEventKey);
+      if (!event) {
+        subtitle.textContent = 'Event tidak ditemukan';
+        eventsList.innerHTML = `
+          <div class="restricted-card">
+            <h2>Event Tidak Ditemukan</h2>
+            <p>Pastikan tautan event atau ID acara yang dibuka sudah benar.</p>
+            <div class="restricted-actions">
+              <a href="./index.html" class="download-btn">Kembali ke Beranda</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      pageTitle.textContent = event.name;
+      subtitle.textContent = `${event.sessionCount} sesi foto`;
+
+      eventsList.innerHTML = `
         <article class="event-card">
           <div class="event-card-head">
-            <div class="event-name" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-              <a href="./event.html?id=${encodeURIComponent(event.id)}" style="color: inherit; text-decoration: none;" target="_blank">
-                ${event.name} <span style="font-size: 0.8rem; font-weight: normal; opacity: 0.6; margin-left: 8px;">↗ Buka Halaman</span>
-              </a>
-              <button onclick="copyEventLink(this, '${encodeURIComponent(event.id)}')" style="background: rgba(100,13,13,0.08); border: none; color: #640d0d; border-radius: 6px; padding: 4px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: all 0.2s;">Copy Link Client</button>
-            </div>
-            <div class="event-count">${event.sessionCount || 0} sesi</div>
+            <div class="event-name">${escapeHtml(event.name)}</div>
+            <a class="event-count" style="text-decoration:none;" href="./event.html?id=${encodeURIComponent(event.id)}">Buka Galeri Lengkap →</a>
           </div>
           <div class="session-grid">
-            ${(event.sessions || []).map(session => `
+            ${event.sessions.map((session) => `
               <a class="session-card" href="./view.html?id=${encodeURIComponent(session.sessionId)}">
-                <img src="${optimizeImg(session.compositeUrl)}" alt="${session.sessionId}" loading="lazy">
+                <img src="${optimizeImg(session.compositeUrl)}" alt="${escapeHtml(session.sessionId)}" loading="lazy">
                 <div class="session-card-meta">
-                  <div class="session-id">${session.sessionId}</div>
+                  <div class="session-id">${escapeHtml(session.sessionId)}</div>
                   <div class="session-date">${fmtDate(session.timestamp)}</div>
                 </div>
               </a>
             `).join('') || '<div class="empty">Belum ada sesi untuk event ini.</div>'}
           </div>
         </article>
-      `).join('');
+      `;
     }
 
-    refreshBtn.addEventListener('click', () => loadEvents().catch(err => {
-      eventsList.innerHTML = `<div class="empty">${err.message}</div>`;
+    refreshBtn.addEventListener('click', () => loadSingleEvent().catch((err) => {
+      eventsList.innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`;
     }));
 
-    loadEvents().catch(err => {
+    loadSingleEvent().catch((err) => {
       subtitle.textContent = 'Gagal memuat';
-      eventsList.innerHTML = `<div class="empty">${err.message}</div>`;
+      eventsList.innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`;
     });
-
-    async function copyEventLink(btn, eventId) {
-      try {
-        const basePath = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}`;
-        const url = new URL(`./event.html?id=${eventId}`, basePath).href;
-        await navigator.clipboard.writeText(url);
-        const originalText = btn.textContent;
-        btn.textContent = 'Tersalin!';
-        btn.style.background = '#640d0d';
-        btn.style.color = '#ffffff';
-        setTimeout(() => {
-          btn.textContent = originalText;
-          btn.style.background = 'rgba(100,13,13,0.08)';
-          btn.style.color = '#640d0d';
-        }, 2000);
-      } catch (err) {
-        console.error('Failed to copy: ', err);
-        alert('Gagal menyalin link');
-      }
-    }
   </script>
 </body>
 </html>

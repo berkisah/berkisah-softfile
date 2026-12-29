@@ -1,320 +1,981 @@
 /* ==========================================================================
-   Berkisah Photobooth — Landing Page Interactions
+   Berkisah Photobooth — Live Display Photo Showcase & 4-Output Studio JS
+   Pulls real sessions from Berkisah Display (Supabase + Cloudflare R2)
    ========================================================================== */
 
 (function () {
   'use strict';
 
   const WA_NUMBER = '62895622679939';
+  const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
+  const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
 
-  function buildWaLink(message) {
-    return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`;
+  function buildWaLink(msg) {
+    return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`;
   }
 
-  // ------------------------------------------------------------------------
-  // 1. Hero Collage Marquee Strips
-  // ------------------------------------------------------------------------
-  const HERO_STRIPS = [
-    { theme: 'maroon', tilt: 'l', label: 'MAROON VELVET', year: '2X6', palette: ['#9E4754', '#C4A265', '#7A2431'] },
-    { theme: 'news', tilt: 'r', label: 'WEDDING TIMES', year: 'NEWS', palette: ['#D6C7B2', '#B7A48C', '#8C7861'] },
-    { theme: 'cream', tilt: 'l', label: 'BEIGE EDITORIAL', year: '4R', palette: ['#5C1A24', '#9E4754', '#C4A265'], grid: 2 },
-    { theme: 'dark', tilt: 'r', label: 'MIDNIGHT LUXE', year: '2X6', palette: ['#7A2431', '#C4A265', '#5C1A24'] },
-    { theme: 'cream', tilt: 'l', label: 'IVORY BOTANICAL', year: '2X6', palette: ['#C4A265', '#9E4754', '#D8C7B2'] },
-    { theme: 'maroon', tilt: 'r', label: 'CLASSIC OXBLOOD', year: '4R', palette: ['#EFE5D6', '#C4A265', '#9E4754'], grid: 2 },
-    { theme: 'news', tilt: 'l', label: 'VINTAGE FILM', year: '35MM', palette: ['#6B4F4B', '#9E4754', '#C4A265'] },
-    { theme: 'cream', tilt: 'r', label: 'CAMPUS EXPO', year: '2X6', palette: ['#5C1A24', '#C4A265', '#7A2431'] }
-  ];
-
-  function createStripMarkup(item) {
-    const themeClass = item.theme === 'maroon'
-      ? 'strip-card--maroon'
-      : item.theme === 'news'
-        ? 'strip-card--news'
-        : item.theme === 'dark'
-          ? 'strip-card--dark'
-          : '';
-    const tiltClass = item.tilt === 'l' ? 'strip-card--tilted-l' : 'strip-card--tilted-r';
-    const isGrid2 = item.grid === 2;
-    const framesClass = isGrid2 ? 'strip-frames--2' : 'strip-frames--3';
-    const colors = isGrid2 ? [...item.palette, item.palette[0]] : item.palette;
-
-    const slotsHtml = colors.map((bg, idx) => `
-      <div class="strip-slot" style="background: linear-gradient(145deg, ${bg}, rgba(43,20,24,0.85));">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(250,244,235,0.72)" stroke-width="1.5" aria-hidden="true">
-          ${idx % 2 === 0
-            ? '<circle cx="9" cy="9" r="3"/><circle cx="15.5" cy="9.5" r="2.5"/><path d="M4 20a5 5 0 0 1 10 0"/><path d="M12 20a4.5 4.5 0 0 1 8 0"/>'
-            : '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'}
-        </svg>
-      </div>
-    `).join('');
-
-    return `
-      <div class="strip-card ${themeClass} ${tiltClass}">
-        <div class="strip-frames ${framesClass}">${slotsHtml}</div>
-        <div class="strip-card-foot">
-          <span>${item.label}</span>
-          <span>${item.year}</span>
-        </div>
-      </div>
-    `;
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  function renderHeroCollage() {
-    const row1 = document.getElementById('hero-row-1');
-    const row2 = document.getElementById('hero-row-2');
-    if (!row1 || !row2) return;
-
-    const track1 = HERO_STRIPS.map(createStripMarkup).join('');
-    const track2 = [...HERO_STRIPS].reverse().map(createStripMarkup).join('');
-    row1.innerHTML = `<div class="hero-marquee-track">${track1}</div><div class="hero-marquee-track">${track1}</div>`;
-    row2.innerHTML = `<div class="hero-marquee-track">${track2}</div><div class="hero-marquee-track">${track2}</div>`;
+  function cleanMediaUrl(u) {
+    if (!u || typeof u !== 'string') return '';
+    let res = u.trim().replace('i.ibb.co.com.com', 'i.ibb.co.com');
+    if (res.includes('i.ibb.co') && !res.includes('i.ibb.co.com')) {
+      res = res.replace('i.ibb.co', 'i.ibb.co.com');
+    }
+    res = res.replace(
+      /^https?:\/\/pub-(?:ba80797a08604808ac805729f15d0522|4847a1358be24808ac805729f15d0522)\.r2\.dev(?=\/|$)/i,
+      'https://media.berkisah.my.id'
+    );
+    return res;
   }
 
+  function dedupeOriginals(urls) {
+    const clean = (Array.isArray(urls) ? urls : []).map(cleanMediaUrl).filter(Boolean);
+    const unique = [...new Set(clean)];
+    if (unique.some((u) => /\/original_\d+\./i.test(u))) {
+      return unique.filter((u) => /\/original_\d+\./i.test(u));
+    }
+    return unique;
+  }
+
+  function optImg(url, width, quality) {
+    if (!url) return '';
+    if (url.includes('wsrv.nl')) return url;
+    const w = width || 480;
+    const q = quality || 74;
+    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&output=webp&q=${q}&il=1`;
+  }
+
+  function optGif(url, width) {
+    if (!url) return '';
+    if (url.includes('wsrv.nl')) return url;
+    const w = width || 480;
+    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&n=-1&output=webp&q=70`;
+  }
+
+  function fmtShortDate(ts) {
+    if (!ts) return '';
+    try {
+      return new Date(Number(ts)).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function classifyEvent(eventName) {
+    const name = String(eventName || '').toLowerCase();
+    if (/wedding|engagement|lamaran|nikah|resepsi/.test(name)) return 'wedding';
+    if (/bank|bjb|\bpt\b|employee|gathering|puskesmas|imunisasi|vintech|jambore|hippocratic|dokter|unimus|akpelni|\bpip\b|seminar|expo/.test(name)) {
+      return 'corporate';
+    }
+    return 'party';
+  }
+
+  // Fallback handler for any wsrv.nl image -> raw Cloudflare R2 URL
+  window.__berkisahImgFallback = function (imgEl) {
+    const raw = imgEl && imgEl.dataset ? imgEl.dataset.raw : '';
+    if (raw && imgEl.dataset.triedRaw !== '1') {
+      imgEl.dataset.triedRaw = '1';
+      imgEl.src = raw;
+    }
+  };
+
   // ------------------------------------------------------------------------
-  // 2. Section 9 — Popular Frame Templates & Filter
+  // Instant Seed from Real Display Sessions (0ms first render, auto-updated)
   // ------------------------------------------------------------------------
-  const TEMPLATES = [
+  const INITIAL_SESSIONS = [
     {
-      name: 'Maroon Velvet Strip',
-      category: 'Wedding',
-      layout: '2x6 Photostrip · 3 Pose',
-      bg: '#5C1A24',
-      text: '#FAF4EB',
-      accent: '#C4A265',
-      slots: 3,
-      desc: 'Bingkai beludru deep maroon dengan tipografi serif emas untuk resepsi wedding elegan.'
+      sessionId: '20261228_150853_7808_113',
+      eventName: 'The Wedding of Priza & Deni',
+      timestamp: 1798445404337,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-28/20261228_150853_7808_113/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-28/20261228_150853_7808_113/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-28/20261228_150853_7808_113/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-28/20261228_150853_7808_113/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-28/20261228_150853_7808_113/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-28/20261228_150853_7808_113/original_3.jpg'
+      ]
     },
     {
-      name: 'The Wedding Times',
-      category: 'Newspaper',
-      layout: '4R Postcard · Editorial',
-      bg: '#F2ECE1',
-      text: '#2B1418',
-      accent: '#6B4F4B',
-      slots: 2,
-      desc: 'Desain koran vintage ikonik lengkap dengan tajuk tanggal pernikahan dan cerita singkat pasangan.'
+      sessionId: '20261227_141058_3921_29',
+      eventName: 'The Wedding of Nadia & Hanif',
+      timestamp: 1798355496564,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-27/20261227_141058_3921_29/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-27/20261227_141058_3921_29/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-27/20261227_141058_3921_29/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-27/20261227_141058_3921_29/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-27/20261227_141058_3921_29/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-27/20261227_141058_3921_29/original_3.jpg'
+      ]
     },
     {
-      name: 'Beige Minimalist Frame',
-      category: 'Modern',
-      layout: '2x6 Photostrip · 3 Pose',
-      bg: '#FAF4EB',
-      text: '#5C1A24',
-      accent: '#D8C7B2',
-      slots: 3,
-      desc: 'Tata letak bersih bernuansa ivory-taupe dengan whitespace lega yang menonjolkan ekspresi tamu.'
+      sessionId: '20261213_083150_8618',
+      eventName: 'Bank BJB Semarang 10K',
+      timestamp: 1797125569266,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-13/20261213_083150_8618/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-13/20261213_083150_8618/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-13/20261213_083150_8618/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-13/20261213_083150_8618/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-13/20261213_083150_8618/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-13/20261213_083150_8618/original_3.jpg'
+      ]
     },
     {
-      name: 'Warm Vintage Film',
-      category: 'Vintage',
-      layout: '2x6 Film Roll · 3 Pose',
-      bg: '#3D2722',
-      text: '#FAF4EB',
-      accent: '#C4A265',
-      slots: 3,
-      desc: 'Bingkai bernuansa roll film analog 35mm hangat untuk suasana pesta malam dan acara komunitas.'
+      sessionId: '20261226_145721_5819_65',
+      eventName: 'The Wedding of Danu & Marcella',
+      timestamp: 1798271875976,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-26/20261226_145721_5819_65/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-26/20261226_145721_5819_65/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-26/20261226_145721_5819_65/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-26/20261226_145721_5819_65/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-26/20261226_145721_5819_65/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-26/20261226_145721_5819_65/original_3.jpg'
+      ]
     },
     {
-      name: 'Monogram Editorial 4R',
-      category: 'Classic',
-      layout: '4R Postcard · 4 Pose',
-      bg: '#EFE5D6',
-      text: '#3D0F16',
-      accent: '#5C1A24',
-      slots: 4,
-      desc: 'Komposisi kolase 4 pose dengan monogram inisial pengantin atau logo perusahaan di bagian bawah.'
+      sessionId: '20261224_191034_7096_64',
+      eventName: 'Jambore Nasional IV',
+      timestamp: 1798114304100,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-24/20261224_191034_7096_64/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-24/20261224_191034_7096_64/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-24/20261224_191034_7096_64/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-24/20261224_191034_7096_64/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-24/20261224_191034_7096_64/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-24/20261224_191034_7096_64/original_3.jpg'
+      ]
     },
     {
-      name: 'Ivory Arch Botanical',
-      category: 'Floral',
-      layout: '2x6 Photostrip · 3 Pose',
-      bg: '#FDF9F3',
-      text: '#5C1A24',
-      accent: '#9E4754',
-      slots: 3,
-      desc: 'Siluet lengkung arch lembut berpadu ornamen daun botani yang romantis untuk garden party.'
+      sessionId: '20261226_120729_7320_61',
+      eventName: 'The Wedding of Angga & Sarah',
+      timestamp: 1798261758757,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-26/20261226_120729_7320_61/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-26/20261226_120729_7320_61/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-26/20261226_120729_7320_61/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-26/20261226_120729_7320_61/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-26/20261226_120729_7320_61/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-26/20261226_120729_7320_61/original_3.jpg'
+      ]
     },
     {
-      name: 'Midnight Dark Edition',
-      category: 'Modern',
-      layout: '4R Postcard · Dark Luxe',
-      bg: '#221114',
-      text: '#FAF4EB',
-      accent: '#C4A265',
-      slots: 2,
-      desc: 'Kontras gelap mewah dengan aksen champagne tipis, favorit untuk gala dinner dan corporate night.'
+      sessionId: '20261216_195334_7848',
+      eventName: 'Natal PIP Semarang',
+      timestamp: 1797425664463,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-16/20261216_195334_7848/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-16/20261216_195334_7848/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-16/20261216_195334_7848/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-16/20261216_195334_7848/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-16/20261216_195334_7848/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-16/20261216_195334_7848/original_3.jpg'
+      ]
     },
     {
-      name: 'Playful Birthday Pop',
-      category: 'Cute',
-      layout: '2x6 Photostrip · 3 Pose',
-      bg: '#F8E6E0',
-      text: '#5C1A24',
-      accent: '#9E4754',
-      slots: 3,
-      desc: 'Nuansa ceria dengan detail tipografi playful untuk ulang tahun, bridal shower, dan acara kampus.'
+      sessionId: '20261225_122011_9038_33',
+      eventName: 'Sunday School Christmas',
+      timestamp: 1798176067018,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-25/20261225_122011_9038_33/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-25/20261225_122011_9038_33/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-25/20261225_122011_9038_33/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-25/20261225_122011_9038_33/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-25/20261225_122011_9038_33/original_2.jpg'
+      ]
+    },
+    {
+      sessionId: '20261220_143406_6621',
+      eventName: 'The Wedding of Arif & Selvi',
+      timestamp: 1797752085221,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/original_3.jpg',
+        'https://media.berkisah.my.id/events/2026-12-20/20261220_143406_6621/original_4.jpg'
+      ]
+    },
+    {
+      sessionId: '20261219_210748_5859',
+      eventName: 'PT INNAN',
+      timestamp: 1797689338537,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_210748_5859/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_210748_5859/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_210748_5859/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-19/20261219_210748_5859/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-19/20261219_210748_5859/original_2.jpg'
+      ]
+    },
+    {
+      sessionId: '20261220_194947_4378',
+      eventName: 'GKDI Semarang',
+      timestamp: 1797771020383,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-20/20261220_194947_4378/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-20/20261220_194947_4378/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-20/20261220_194947_4378/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-20/20261220_194947_4378/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-20/20261220_194947_4378/original_2.jpg'
+      ]
+    },
+    {
+      sessionId: '20261219_121635_7026',
+      eventName: 'The Wedding of Chika & Aldo',
+      timestamp: 1797657451852,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/live_composite.mp4',
+      originalsUrls: [
+        'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/original_3.jpg'
+      ]
     }
   ];
 
-  function buildTemplateArtwork(tpl) {
-    const slotCount = tpl.slots;
-    const isGrid = slotCount === 4;
-    const gridStyle = isGrid
-      ? 'display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1;'
-      : 'display:grid;grid-template-rows:repeat(' + slotCount + ',1fr);gap:6px;flex:1;';
+  let allSessions = [...INITIAL_SESSIONS];
+  let sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
+  let activeStudioSessionId = INITIAL_SESSIONS[0].sessionId;
+  let activePoseIndex = 0;
 
-    const slots = Array.from({ length: slotCount }, (_, i) => `
-      <div style="border-radius:5px;background:linear-gradient(145deg, ${tpl.accent}55, ${tpl.text}22);border:1px solid ${tpl.accent}44;display:flex;align-items:center;justify-content:center;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${tpl.text}" stroke-opacity="0.55" stroke-width="1.6">
-          <circle cx="12" cy="8.5" r="3.2"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>
-        </svg>
-      </div>
-    `).join('');
+  // Gallery state
+  let galleryViewMode = 'composite'; // 'composite' | 'live' | 'gif' | 'original'
+  let galleryCategory = 'all'; // 'all' | 'wedding' | 'corporate' | 'party'
+  let galleryVisibleLimit = 12;
+  let galleryVideoObserver = null;
 
-    return `
-      <div class="template-artwork" style="background:${tpl.bg};color:${tpl.text};border:1px solid ${tpl.accent}55;">
-        <div style="font-size:7px;letter-spacing:0.12em;text-transform:uppercase;text-align:center;opacity:0.8;margin-bottom:6px;font-weight:700;">
-          ${tpl.category === 'Newspaper' ? 'THE WEDDING TIMES' : 'BERKISAH EDITION'}
-        </div>
-        <div style="${gridStyle}">${slots}</div>
-        <div style="margin-top:7px;text-align:center;font-family:var(--font-display);font-size:0.75rem;font-weight:700;letter-spacing:0.02em;">
-          ${tpl.name.split(' ')[0]} · 2026
-        </div>
-      </div>
-    `;
+  // Lightbox state
+  let lightboxSessionId = '';
+  let lightboxTab = 'all';
+
+  function mapDisplayRow(row) {
+    const matchData = row.match_data && typeof row.match_data === 'object' ? row.match_data : {};
+    const liveUrl = typeof matchData.liveCompositeUrl === 'string' && /^https?:\/\//i.test(matchData.liveCompositeUrl.trim())
+      ? cleanMediaUrl(matchData.liveCompositeUrl.trim())
+      : typeof row.liveCompositeUrl === 'string' && /^https?:\/\//i.test(row.liveCompositeUrl.trim())
+        ? cleanMediaUrl(row.liveCompositeUrl.trim())
+        : '';
+    const originals = dedupeOriginals(Array.isArray(row.originals_urls) ? row.originals_urls : row.originalsUrls);
+    return {
+      sessionId: String(row.session_id || row.sessionId || '').trim(),
+      eventName: String(row.event_name || row.eventName || 'Berkisah Showcase').trim(),
+      timestamp: Number(row.timestamp_ms || row.timestamp) || Date.now(),
+      compositeUrl: cleanMediaUrl(row.composite_url || row.compositeUrl || ''),
+      gifUrl: cleanMediaUrl(row.gif_url || row.gifUrl || ''),
+      liveCompositeUrl: liveUrl,
+      originalsUrls: originals
+    };
   }
 
-  function renderTemplates(filter) {
-    const grid = document.getElementById('template-grid');
-    if (!grid) return;
-
-    grid.innerHTML = TEMPLATES.map((tpl, idx) => {
-      const hidden = filter !== 'all' && tpl.category !== filter ? 'is-hidden' : '';
-      return `
-        <article class="template-card ${hidden}" data-template-index="${idx}" tabindex="0" role="button" aria-label="Pratinjau ${tpl.name}">
-          <div class="template-preview">${buildTemplateArtwork(tpl)}</div>
-          <div class="template-meta">
-            <span class="template-name">${tpl.name}</span>
-            <span class="template-cat">${tpl.category}</span>
-          </div>
-        </article>
-      `;
-    }).join('');
-  }
-
-  function initTemplateFilters() {
-    const filterButtons = document.querySelectorAll('.filter-pill');
-    const grid = document.getElementById('template-grid');
-
-    filterButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        filterButtons.forEach((b) => b.classList.remove('is-active'));
-        btn.classList.add('is-active');
-        renderTemplates(btn.dataset.filter || 'all');
-      });
-    });
-
-    if (grid) {
-      grid.addEventListener('click', (e) => {
-        const card = e.target.closest('.template-card');
-        if (!card) return;
-        openTemplateModal(Number(card.dataset.templateIndex));
-      });
-      grid.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          const card = e.target.closest('.template-card');
-          if (!card) return;
-          e.preventDefault();
-          openTemplateModal(Number(card.dataset.templateIndex));
+  async function fetchLiveDisplaySessions() {
+    try {
+      const res = await fetch(
+        `${SUPABASE_REST_URL}/display_sessions?select=session_id,event_name,timestamp_ms,composite_url,originals_urls,gif_url,match_data&order=timestamp_ms.desc&limit=100`,
+        {
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            Prefer: 'count=exact'
+          }
         }
-      });
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const contentRange = res.headers.get('content-range') || '';
+      const totalMatch = contentRange.match(/\/(\d+)$/);
+      const rows = await res.json();
+      const mapped = (Array.isArray(rows) ? rows : []).map(mapDisplayRow).filter((s) => s.sessionId && s.compositeUrl);
+      if (mapped.length > 0) {
+        applyNewSessions(mapped, totalMatch ? Number(totalMatch[1]) : mapped.length);
+        return;
+      }
+    } catch (_) {
+      try {
+        const r2Res = await fetch(`https://media.berkisah.my.id/display-sessions/index.json?t=${Math.floor(Date.now() / 60000)}`);
+        if (!r2Res.ok) return;
+        const arr = await r2Res.json();
+        const mapped = (Array.isArray(arr) ? arr : [])
+          .map(mapDisplayRow)
+          .filter((s) => s.sessionId && s.compositeUrl)
+          .sort((a, b) => b.timestamp - a.timestamp);
+        if (mapped.length > 0) {
+          applyNewSessions(mapped, mapped.length);
+        }
+      } catch (__) {}
     }
   }
 
-  // ------------------------------------------------------------------------
-  // 3. Section 10 — Testimonials Marquee
-  // ------------------------------------------------------------------------
-  const REVIEWS = [
-    {
-      quote: '“Tamu wedding kami senang sekali karena cetakannya rapi dan scan QR-nya cepat untuk ambil foto sekaligus GIF.”',
-      name: 'Nadia & Bagas',
-      role: 'Wedding Couple · Semarang',
-      initials: 'NB'
-    },
-    {
-      quote: '“Warna frame custom-nya pas sekali dengan dekorasi resepsi kami yang serba maroon dan cream. Operatornya juga ramah dan sigap.”',
-      name: 'Raras Pertiwi',
-      role: 'Wedding Organizer',
-      initials: 'RP'
-    },
-    {
-      quote: '“Manajemen antrean di acara expo kampus jadi lancar, layar display jelas, dan softfile langsung rapi dalam satu galeri.”',
-      name: 'Dimas Prakoso',
-      role: 'Panitia Event Kampus',
-      initials: 'DP'
-    },
-    {
-      quote: '“Hasil lampunya terang merata tapi tetap natural di wajah. Acara gathering kantor terasa jauh lebih hidup.”',
-      name: 'Sinta Wijaya',
-      role: 'Corporate Event Host',
-      initials: 'SW'
-    },
-    {
-      quote: '“Suka banget ada fitur Live Photo & Boomerang di link QR-nya! Tidak perlu download aplikasi tambahan sama sekali.”',
-      name: 'Aulia & Fajar',
-      role: 'Intimate Engagement · Jogja',
-      initials: 'AF'
-    },
-    {
-      quote: '“Tim datang tepat waktu, setup ringkas dan estetik, hasil cetak Epson-nya tajam banget untuk kenang-kenangan tamu.”',
-      name: 'Hendra Kusuma',
-      role: 'Birthday & Private Party',
-      initials: 'HK'
-    }
-  ];
+  function applyNewSessions(sessions, totalCount) {
+    const prevFirstId = allSessions[0] ? allSessions[0].sessionId : '';
+    allSessions = sessions;
+    sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
 
-  function createReviewCard(item) {
-    const stars = Array.from({ length: 5 }, () =>
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
-    ).join('');
+    const navCount = document.getElementById('nav-session-count');
+    const totalEl = document.getElementById('total-display-count');
+    if (navCount) navCount.textContent = `${totalCount}+ Momen Asli`;
+    if (totalEl) totalEl.textContent = String(totalCount);
+
+    // Refresh UI if new newest session exists or expand gallery & studio selector
+    renderStudioEventStrip();
+    if (!sessionsById.has(activeStudioSessionId) || prevFirstId !== allSessions[0].sessionId) {
+      const fullFeatured = getFullFeaturedSessions();
+      if (fullFeatured[0]) {
+        selectStudioSession(fullFeatured[0].sessionId);
+      }
+    }
+    renderHeroMarquee();
+    renderGalleryGrid();
+  }
+
+  function getFullFeaturedSessions() {
+    return allSessions.filter(
+      (s) => s.compositeUrl && s.liveCompositeUrl && s.gifUrl && s.originalsUrls && s.originalsUrls.length > 0
+    );
+  }
+
+  function getDiverseSessions(list, maxItems) {
+    const seen = new Set();
+    const out = [];
+    for (const s of list) {
+      if (seen.has(s.eventName)) continue;
+      seen.add(s.eventName);
+      out.push(s);
+      if (out.length >= maxItems) return out;
+    }
+    for (const s of list) {
+      if (!out.includes(s)) out.push(s);
+      if (out.length >= maxItems) break;
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------
+  // 1. Hero Real Photo Marquee
+  // ------------------------------------------------------------------------
+  function createHeroCardHtml(session, idx, useOriginal) {
+    const isOrig = useOriginal && session.originalsUrls && session.originalsUrls[0];
+    const rawUrl = isOrig ? session.originalsUrls[0] : session.compositeUrl;
+    const thumbUrl = optImg(rawUrl, isOrig ? 420 : 340, 72);
+    const cardClass = isOrig ? 'hero-photo-card--original' : 'hero-photo-card--composite';
+    const tiltClass = idx % 2 === 0 ? 'hero-photo-card--tilt-l' : 'hero-photo-card--tilt-r';
+    const badgeText = isOrig ? 'ORIGINAL DSLR' : session.liveCompositeUrl ? 'FRAME + LIVE' : 'COMPOSITE';
 
     return `
-      <article class="review-card">
-        <div class="stars-row" aria-label="Rating 5 dari 5">${stars}</div>
-        <p class="review-quote">${item.quote}</p>
-        <div class="reviewer">
-          <div class="reviewer-avatar" aria-hidden="true">${item.initials}</div>
-          <div>
-            <div class="reviewer-name">${item.name}</div>
-            <div class="reviewer-role">${item.role}</div>
-          </div>
+      <article class="hero-photo-card ${cardClass} ${tiltClass}" data-open-session="${escapeHtml(session.sessionId)}" role="button" tabindex="0" aria-label="Lihat foto ${escapeHtml(session.eventName)}">
+        <div class="hero-photo-media">
+          <span class="hero-card-badge">${badgeText}</span>
+          <img src="${escapeHtml(thumbUrl)}" data-raw="${escapeHtml(rawUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">
+        </div>
+        <div class="hero-card-caption">
+          <span class="hero-card-event">${escapeHtml(session.eventName)}</span>
+          <span class="hero-card-open">4 Hasil ↗</span>
         </div>
       </article>
     `;
   }
 
-  function renderReviews() {
-    const row1 = document.getElementById('reviews-row-1');
-    const row2 = document.getElementById('reviews-row-2');
+  function renderHeroMarquee() {
+    const row1 = document.getElementById('hero-marquee-1');
+    const row2 = document.getElementById('hero-marquee-2');
     if (!row1 || !row2) return;
 
-    const html1 = REVIEWS.map(createReviewCard).join('');
-    const html2 = [...REVIEWS].reverse().map(createReviewCard).join('');
-    row1.innerHTML = html1 + html1;
-    row2.innerHTML = html2 + html2;
+    const diverse = getDiverseSessions(allSessions, 16);
+    const list1 = diverse.slice(0, 8);
+    const list2 = diverse.slice(4, 12).length >= 6 ? diverse.slice(4, 12) : [...diverse].reverse().slice(0, 8);
+
+    const track1 = list1.map((s, i) => createHeroCardHtml(s, i, false)).join('');
+    const track2 = list2.map((s, i) => createHeroCardHtml(s, i, i % 2 === 0)).join('');
+
+    row1.innerHTML = `<div class="photo-marquee-track">${track1}</div><div class="photo-marquee-track" aria-hidden="true">${track1}</div>`;
+    row2.innerHTML = `<div class="photo-marquee-track">${track2}</div><div class="photo-marquee-track" aria-hidden="true">${track2}</div>`;
   }
 
   // ------------------------------------------------------------------------
-  // 4. Section 6 — Interactive Pricing Switcher
+  // 2. Interactive 4-Output Studio Stage
   // ------------------------------------------------------------------------
-  const PRICING_MATRIX = {
+  function renderStudioEventStrip() {
+    const strip = document.getElementById('studio-event-strip');
+    if (!strip) return;
+
+    const pool = getDiverseSessions(getFullFeaturedSessions(), 12);
+    strip.innerHTML = pool.map((s) => {
+      const active = s.sessionId === activeStudioSessionId ? 'is-active' : '';
+      const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 96, 68);
+      return `
+        <button type="button" class="event-pill-btn ${active}" data-studio-session="${escapeHtml(s.sessionId)}" role="tab" aria-selected="${active ? 'true' : 'false'}">
+          <img class="event-pill-thumb" src="${escapeHtml(thumb)}" data-raw="${escapeHtml(s.originalsUrls[0] || s.compositeUrl)}" alt="" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+          <span class="event-pill-name">${escapeHtml(s.eventName)}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function syncVideoToggleIcon(isPaused) {
+    const btn = document.getElementById('studio-video-toggle');
+    if (!btn) return;
+    btn.innerHTML = isPaused
+      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+  }
+
+  function renderPoseThumbs(session) {
+    const bar = document.getElementById('studio-pose-thumbs');
+    const origImg = document.getElementById('studio-orig-img');
+    const origBadge = document.getElementById('studio-orig-badge');
+    if (!bar || !origImg) return;
+
+    const origs = session.originalsUrls && session.originalsUrls.length ? session.originalsUrls : [session.compositeUrl];
+    if (activePoseIndex >= origs.length) activePoseIndex = 0;
+
+    const activeRaw = origs[activePoseIndex];
+    origImg.dataset.raw = activeRaw;
+    origImg.dataset.triedRaw = '0';
+    origImg.src = optImg(activeRaw, 720, 78);
+    origImg.onerror = function () { window.__berkisahImgFallback(origImg); };
+    if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} / ${origs.length}`;
+
+    bar.innerHTML = origs.slice(0, 5).map((u, idx) => `
+      <button type="button" class="pose-thumb-btn ${idx === activePoseIndex ? 'is-active' : ''}" data-pose-idx="${idx}" aria-label="Lihat Pose ${idx + 1}">
+        <img src="${escapeHtml(optImg(u, 140, 68))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+      </button>
+    `).join('') + `<span class="pose-count-label">${origs.length} Foto DSLR</span>`;
+  }
+
+  function selectStudioSession(sessionId) {
+    const session = sessionsById.get(sessionId) || allSessions[0];
+    if (!session) return;
+
+    activeStudioSessionId = session.sessionId;
+    activePoseIndex = 0;
+
+    // Highlight active pill
+    document.querySelectorAll('[data-studio-session]').forEach((btn) => {
+      const isAct = btn.dataset.studioSession === activeStudioSessionId;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+
+    // 01 Composite
+    const compImg = document.getElementById('studio-composite-img');
+    if (compImg && session.compositeUrl) {
+      compImg.dataset.raw = session.compositeUrl;
+      compImg.dataset.triedRaw = '0';
+      compImg.src = optImg(session.compositeUrl, 760, 78);
+      compImg.onerror = function () { window.__berkisahImgFallback(compImg); };
+    }
+
+    // 02 Live Photo Video
+    const liveVid = document.getElementById('studio-live-video');
+    if (liveVid && session.liveCompositeUrl) {
+      liveVid.poster = optImg(session.compositeUrl, 640, 72);
+      if (liveVid.src !== session.liveCompositeUrl) {
+        liveVid.src = session.liveCompositeUrl;
+        liveVid.load();
+      }
+      liveVid.muted = true;
+      liveVid.playsInline = true;
+      liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => syncVideoToggleIcon(true));
+    }
+
+    // 03 Animated GIF
+    const gifImg = document.getElementById('studio-gif-img');
+    if (gifImg && session.gifUrl) {
+      gifImg.dataset.raw = session.gifUrl;
+      gifImg.dataset.triedRaw = '0';
+      gifImg.src = optGif(session.gifUrl, 520);
+      gifImg.onerror = function () { window.__berkisahImgFallback(gifImg); };
+    }
+
+    // 04 Original DSLR
+    renderPoseThumbs(session);
+
+    // Bottom Meta & WA CTA
+    const titleEl = document.getElementById('studio-active-event');
+    const dateEl = document.getElementById('studio-active-date');
+    const waCta = document.getElementById('studio-wa-cta');
+    if (titleEl) titleEl.textContent = session.eventName;
+    if (dateEl) {
+      const d = fmtShortDate(session.timestamp);
+      dateEl.textContent = `${d ? d + ' · ' : ''}Composite + Live Photo + GIF + ${session.originalsUrls.length} Original DSLR`;
+    }
+    if (waCta) {
+      waCta.href = buildWaLink(
+        `Halo Berkisah Photobooth, saya suka hasil foto & Live Photo seperti di acara "${session.eventName}". Boleh minta info paket untuk acara saya?`
+      );
+    }
+  }
+
+  function initStudioControls() {
+    const strip = document.getElementById('studio-event-strip');
+    if (strip) {
+      strip.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-studio-session]');
+        if (!btn) return;
+        selectStudioSession(btn.dataset.studioSession);
+      });
+    }
+
+    const poseBar = document.getElementById('studio-pose-thumbs');
+    if (poseBar) {
+      poseBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pose-idx]');
+        if (!btn) return;
+        activePoseIndex = Number(btn.dataset.poseIdx) || 0;
+        const session = sessionsById.get(activeStudioSessionId);
+        if (session) renderPoseThumbs(session);
+      });
+    }
+
+    const shuffleBtn = document.getElementById('btn-shuffle-session');
+    if (shuffleBtn) {
+      shuffleBtn.addEventListener('click', () => {
+        const pool = getFullFeaturedSessions().filter((s) => s.sessionId !== activeStudioSessionId);
+        if (!pool.length) return;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        selectStudioSession(pick.sessionId);
+      });
+    }
+
+    const toggleBtn = document.getElementById('studio-video-toggle');
+    const liveVid = document.getElementById('studio-live-video');
+    if (toggleBtn && liveVid) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (liveVid.paused) {
+          liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => {});
+        } else {
+          liveVid.pause();
+          syncVideoToggleIcon(true);
+        }
+      });
+    }
+
+    // Open fullscreen lightbox from studio cards
+    const bindOpen = (elId, tab) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.addEventListener('click', () => openLightbox(activeStudioSessionId, tab));
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openLightbox(activeStudioSessionId, tab);
+        }
+      });
+    };
+    bindOpen('studio-open-composite', 'composite');
+    bindOpen('studio-open-live', 'live');
+    bindOpen('studio-open-gif', 'gif');
+    bindOpen('studio-open-original', 'original');
+    bindOpen('studio-open-all-modal', 'all');
+
+    // Mobile tabs inside Studio Stage
+    const mobTabs = document.querySelectorAll('[data-mob-card]');
+    mobTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const kind = tab.dataset.mobCard || 'all';
+        mobTabs.forEach((t) => t.classList.toggle('is-active', t === tab));
+        document.querySelectorAll('.output-card[data-card-kind]').forEach((card) => {
+          card.classList.toggle('is-mob-hidden', kind !== 'all' && card.dataset.cardKind !== kind);
+        });
+      });
+    });
+
+    // Pause studio video when scrolled completely offscreen to save battery
+    if ('IntersectionObserver' in window && liveVid) {
+      const studioSection = document.getElementById('studio');
+      if (studioSection) {
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => {});
+            } else if (!liveVid.paused) {
+              liveVid.pause();
+              syncVideoToggleIcon(true);
+            }
+          });
+        }, { threshold: 0.05 });
+        obs.observe(studioSection);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // 3. Interactive Gallery Wall (#galeri)
+  // ------------------------------------------------------------------------
+  function getFilteredGallerySessions() {
+    return allSessions.filter((s) => {
+      if (galleryCategory !== 'all' && classifyEvent(s.eventName) !== galleryCategory) return false;
+      if (galleryViewMode === 'live' && !s.liveCompositeUrl) return false;
+      if (galleryViewMode === 'gif' && !s.gifUrl) return false;
+      if (galleryViewMode === 'original' && (!s.originalsUrls || !s.originalsUrls.length)) return false;
+      return Boolean(s.compositeUrl);
+    });
+  }
+
+  function setupGalleryVideoObserver() {
+    if (galleryVideoObserver) {
+      galleryVideoObserver.disconnect();
+      galleryVideoObserver = null;
+    }
+    if (galleryViewMode !== 'live' || !('IntersectionObserver' in window)) return;
+
+    const videos = document.querySelectorAll('#showcase-grid video[data-src]');
+    galleryVideoObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const vid = entry.target;
+        if (entry.isIntersecting) {
+          if (!vid.src && vid.dataset.src) {
+            vid.src = vid.dataset.src;
+            vid.load();
+          }
+          vid.play().catch(() => {});
+        } else if (!vid.paused) {
+          vid.pause();
+        }
+      });
+    }, { rootMargin: '120px', threshold: 0.15 });
+
+    videos.forEach((v) => galleryVideoObserver.observe(v));
+  }
+
+  function renderGalleryGrid() {
+    const grid = document.getElementById('showcase-grid');
+    const loadMoreBtn = document.getElementById('btn-load-more');
+    if (!grid) return;
+
+    const filtered = getFilteredGallerySessions();
+    const visible = filtered.slice(0, galleryVisibleLimit);
+    const isWide = galleryViewMode === 'gif' || galleryViewMode === 'original';
+
+    grid.classList.toggle('is-landscape-mode', isWide);
+
+    grid.innerHTML = visible.map((s) => {
+      const dateStr = fmtShortDate(s.timestamp);
+      const origCount = s.originalsUrls ? s.originalsUrls.length : 0;
+      let mediaHtml = '';
+      let badgesHtml = '';
+
+      if (galleryViewMode === 'live' && s.liveCompositeUrl) {
+        const poster = optImg(s.compositeUrl, 480, 72);
+        badgesHtml = '<span class="mini-media-tag mini-media-tag--live">● LIVE PHOTO</span>';
+        mediaHtml = `<video data-src="${escapeHtml(s.liveCompositeUrl)}" poster="${escapeHtml(poster)}" muted loop playsinline webkit-playsinline preload="none"></video>`;
+      } else if (galleryViewMode === 'gif' && s.gifUrl) {
+        const gifSrc = optGif(s.gifUrl, 460);
+        badgesHtml = '<span class="mini-media-tag mini-media-tag--gif">↻ ANIMASI GIF</span>';
+        mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(s.gifUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
+      } else if (galleryViewMode === 'original' && origCount > 0) {
+        const rawOrig = s.originalsUrls[0];
+        const origSrc = optImg(rawOrig, 560, 75);
+        badgesHtml = `<span class="mini-media-tag">DSLR · ${origCount} POSE</span>`;
+        mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
+      } else {
+        const compSrc = optImg(s.compositeUrl, 480, 75);
+        badgesHtml = `
+          ${s.liveCompositeUrl ? '<span class="mini-media-tag mini-media-tag--live">LIVE</span>' : ''}
+          ${s.gifUrl ? '<span class="mini-media-tag mini-media-tag--gif">GIF</span>' : ''}
+          ${origCount ? `<span class="mini-media-tag">${origCount} FOTO</span>` : ''}
+        `;
+        mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(s.compositeUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
+      }
+
+      const openTab = galleryViewMode === 'composite' ? 'all' : galleryViewMode;
+
+      return `
+        <article class="gallery-card" data-open-session="${escapeHtml(s.sessionId)}" data-open-tab="${openTab}" role="button" tabindex="0" aria-label="Buka sesi ${escapeHtml(s.eventName)}">
+          <div class="gallery-card-media ${isWide ? 'is-wide' : ''}">
+            <div class="card-format-badges">${badgesHtml}</div>
+            ${mediaHtml}
+            <div class="card-hover-cta">Buka Semua 4 Hasil ↗</div>
+          </div>
+          <div class="gallery-card-info">
+            <span class="gallery-card-title">${escapeHtml(s.eventName)}</span>
+            <span class="gallery-card-date">${escapeHtml(dateStr)}</span>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    if (loadMoreBtn) {
+      loadMoreBtn.style.display = filtered.length > galleryVisibleLimit ? 'inline-flex' : 'none';
+      const remaining = filtered.length - galleryVisibleLimit;
+      loadMoreBtn.textContent = `Muat Lebih Banyak Foto (+${Math.min(12, remaining)})`;
+    }
+
+    setupGalleryVideoObserver();
+  }
+
+  function setGalleryViewMode(mode) {
+    galleryViewMode = mode;
+    galleryVisibleLimit = 12;
+    document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.viewMode === mode);
+    });
+    renderGalleryGrid();
+  }
+
+  function initGalleryControls() {
+    document.querySelectorAll('[data-view-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setGalleryViewMode(btn.dataset.viewMode || 'composite');
+      });
+    });
+
+    document.querySelectorAll('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        galleryCategory = btn.dataset.cat || 'all';
+        galleryVisibleLimit = 12;
+        document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        renderGalleryGrid();
+      });
+    });
+
+    const loadMoreBtn = document.getElementById('btn-load-more');
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener('click', () => {
+        galleryVisibleLimit += 12;
+        renderGalleryGrid();
+      });
+    }
+
+    // Hero format quick-chips jump to Gallery in that exact format mode!
+    document.querySelectorAll('[data-jump-mode]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const mode = chip.dataset.jumpMode || 'composite';
+        setGalleryViewMode(mode);
+        const gal = document.getElementById('galeri');
+        if (gal) gal.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    // Global delegated click for any [data-open-session] card (Hero Marquee + Gallery Grid)
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-open-session]');
+      if (!card) return;
+      openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const card = e.target.closest('[data-open-session]');
+        if (!card) return;
+        e.preventDefault();
+        openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------------
+  // 4. Fullscreen 4-Format Session Lightbox Modal
+  // ------------------------------------------------------------------------
+  function stopLightboxVideos() {
+    const body = document.getElementById('lb-body');
+    if (!body) return;
+    body.querySelectorAll('video').forEach((v) => {
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch (_) {}
+    });
+  }
+
+  function renderLightboxContent() {
+    const session = sessionsById.get(lightboxSessionId);
+    const body = document.getElementById('lb-body');
+    if (!session || !body) return;
+
+    stopLightboxVideos();
+
+    document.querySelectorAll('[data-lb-tab]').forEach((t) => {
+      const tabKey = t.dataset.lbTab;
+      if (tabKey === 'live') t.style.display = session.liveCompositeUrl ? '' : 'none';
+      if (tabKey === 'gif') t.style.display = session.gifUrl ? '' : 'none';
+      t.classList.toggle('is-active', tabKey === lightboxTab);
+    });
+
+    const origs = session.originalsUrls || [];
+
+    if (lightboxTab === 'composite') {
+      const src = optImg(session.compositeUrl, 1200, 84);
+      body.innerHTML = `
+        <div class="lb-single-stage">
+          <img src="${escapeHtml(src)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" onerror="window.__berkisahImgFallback(this)">
+        </div>
+      `;
+      return;
+    }
+
+    if (lightboxTab === 'live' && session.liveCompositeUrl) {
+      const poster = optImg(session.compositeUrl, 760, 75);
+      body.innerHTML = `
+        <div class="lb-single-stage">
+          <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline controls></video>
+        </div>
+      `;
+      return;
+    }
+
+    if (lightboxTab === 'gif' && session.gifUrl) {
+      const gifSrc = optGif(session.gifUrl, 720);
+      body.innerHTML = `
+        <div class="lb-single-stage">
+          <img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(session.gifUrl)}" alt="GIF ${escapeHtml(session.eventName)}" onerror="window.__berkisahImgFallback(this)">
+        </div>
+      `;
+      return;
+    }
+
+    if (lightboxTab === 'original') {
+      body.innerHTML = `
+        <div class="lb-origs-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+          ${origs.map((u, idx) => `
+            <div class="lb-panel">
+              <div class="lb-panel-label"><span>Original DSLR · Pose ${idx + 1}</span><span>Canon EOS 60D</span></div>
+              <div class="lb-media-box">
+                <img src="${escapeHtml(optImg(u, 960, 82))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" onerror="window.__berkisahImgFallback(this)">
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    // Default: 'all' — Complete 4-Output Overview!
+    const poster = optImg(session.compositeUrl, 640, 75);
+    body.innerHTML = `
+      <div class="lb-all-grid">
+        <div class="lb-panel">
+          <div class="lb-panel-label"><span>01 · Composite Frame</span><span>Cetak 4R / Strip</span></div>
+          <div class="lb-media-box">
+            <img src="${escapeHtml(optImg(session.compositeUrl, 860, 80))}" data-raw="${escapeHtml(session.compositeUrl)}" alt="Composite" onerror="window.__berkisahImgFallback(this)">
+          </div>
+        </div>
+
+        ${session.liveCompositeUrl ? `
+          <div class="lb-panel">
+            <div class="lb-panel-label"><span>02 · Live Photo Video</span><span>● Auto-Play MP4</span></div>
+            <div class="lb-media-box">
+              <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline controls></video>
+            </div>
+          </div>
+        ` : ''}
+
+        ${session.gifUrl ? `
+          <div class="lb-panel">
+            <div class="lb-panel-label"><span>03 · Animasi GIF</span><span>Loop Antar Pose</span></div>
+            <div class="lb-media-box">
+              <img src="${escapeHtml(optGif(session.gifUrl, 600))}" data-raw="${escapeHtml(session.gifUrl)}" alt="Animasi GIF" onerror="window.__berkisahImgFallback(this)">
+            </div>
+          </div>
+        ` : ''}
+
+        ${origs.length ? `
+          <div class="lb-origs-strip">
+            ${origs.map((u, idx) => `
+              <div class="lb-panel">
+                <div class="lb-panel-label"><span>04 · Original DSLR (Pose ${idx + 1})</span><span>Godox Studio</span></div>
+                <div class="lb-media-box">
+                  <img src="${escapeHtml(optImg(u, 640, 78))}" data-raw="${escapeHtml(u)}" alt="Original Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function openLightbox(sessionId, initialTab) {
+    const session = sessionsById.get(sessionId);
+    const backdrop = document.getElementById('session-lightbox');
+    if (!session || !backdrop) return;
+
+    lightboxSessionId = sessionId;
+    lightboxTab = initialTab || 'all';
+    if (lightboxTab === 'live' && !session.liveCompositeUrl) lightboxTab = 'all';
+    if (lightboxTab === 'gif' && !session.gifUrl) lightboxTab = 'all';
+
+    const titleEl = document.getElementById('lb-event-title');
+    const dateEl = document.getElementById('lb-event-date');
+    const waBtn = document.getElementById('lb-wa-btn');
+
+    if (titleEl) titleEl.textContent = session.eventName;
+    if (dateEl) dateEl.textContent = `${fmtShortDate(session.timestamp)} · Berkisah Display Showcase`;
+    if (waBtn) {
+      waBtn.href = buildWaLink(
+        `Halo Berkisah Photobooth, saya tertarik dengan konsep frame & hasil foto seperti di acara "${session.eventName}". Mohon info paketnya.`
+      );
+    }
+
+    renderLightboxContent();
+    backdrop.classList.add('is-open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    const backdrop = document.getElementById('session-lightbox');
+    if (!backdrop || !backdrop.classList.contains('is-open')) return;
+    stopLightboxVideos();
+    backdrop.classList.remove('is-open');
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  function initLightbox() {
+    const backdrop = document.getElementById('session-lightbox');
+    const closeBtn = document.getElementById('lb-close');
+
+    if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
+    if (backdrop) {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeLightbox();
+      });
+    }
+
+    document.querySelectorAll('[data-lb-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lightboxTab = btn.dataset.lbTab || 'all';
+        renderLightboxContent();
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        closeDrawer();
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------------
+  // 5. Pricing Switcher & Mobile Drawer
+  // ------------------------------------------------------------------------
+  const PRICING = {
     'open-air': {
       label: 'Event Booth (Open Air)',
       '2h': { essential: 'Rp1.800.000', signature: 'Rp2.200.000', note: '/ 2 jam' },
       '3h': { essential: 'Rp2.150.000', signature: 'Rp2.500.000', note: '/ 3 jam' },
       '4h': { essential: 'Rp2.500.000', signature: 'Rp2.900.000', note: '/ 4 jam+' }
     },
-    'wooden': {
+    wooden: {
       label: 'Enclosed Wooden Booth',
       '2h': { essential: 'Rp2.300.000', signature: 'Rp2.750.000', note: '/ 2 jam' },
       '3h': { essential: 'Rp2.650.000', signature: 'Rp3.100.000', note: '/ 3 jam' },
@@ -323,254 +984,72 @@
   };
 
   let activeBooth = 'open-air';
-  let activeDuration = '2h';
+  let activeDur = '2h';
 
-  function updatePricingUI() {
-    const data = PRICING_MATRIX[activeBooth][activeDuration];
-    const boothLabel = PRICING_MATRIX[activeBooth].label;
+  function updatePricing() {
+    const tier = PRICING[activeBooth][activeDur];
+    const boothLabel = PRICING[activeBooth].label;
 
-    const elEssential = document.getElementById('price-essential');
-    const elSignature = document.getElementById('price-signature');
-    const elDurEss = document.getElementById('dur-essential');
-    const elDurSig = document.getElementById('dur-signature');
-    const elDurCorp = document.getElementById('dur-corporate');
+    const elEss = document.getElementById('price-essential');
+    const elSig = document.getElementById('price-signature');
+    const dEss = document.getElementById('dur-essential');
+    const dSig = document.getElementById('dur-signature');
+    const dCorp = document.getElementById('dur-corporate');
 
-    if (elEssential) elEssential.textContent = data.essential;
-    if (elSignature) elSignature.textContent = data.signature;
-    if (elDurEss) elDurEss.textContent = data.note;
-    if (elDurSig) elDurSig.textContent = data.note;
-    if (elDurCorp) elDurCorp.textContent = activeDuration === '4h' ? '/ 4 jam+' : data.note;
+    if (elEss) elEss.textContent = tier.essential;
+    if (elSig) elSig.textContent = tier.signature;
+    if (dEss) dEss.textContent = tier.note;
+    if (dSig) dSig.textContent = tier.note;
+    if (dCorp) dCorp.textContent = activeDur === '4h' ? '/ 4 jam+' : tier.note;
 
-    const durText = activeDuration === '2h' ? '2 Jam' : activeDuration === '3h' ? '3 Jam' : '4 Jam+';
+    const durLabel = activeDur === '2h' ? '2 Jam' : activeDur === '3h' ? '3 Jam' : '4 Jam+';
     document.querySelectorAll('.package-cta').forEach((cta) => {
       const pkg = cta.dataset.package || 'Paket Photobooth';
-      const msg = `Halo Berkisah Photobooth, saya tertarik dengan ${pkg} (${boothLabel}, durasi ${durText}). Mohon info ketersediaan tanggalnya.`;
-      cta.href = buildWaLink(msg);
+      cta.href = buildWaLink(
+        `Halo Berkisah Photobooth, saya tertarik booking ${pkg} (${boothLabel}, durasi ${durLabel}). Mohon info ketersediaan tanggalnya.`
+      );
       cta.target = '_blank';
       cta.rel = 'noopener noreferrer';
     });
   }
 
-  function initPricingControls() {
-    const boothBtns = document.querySelectorAll('[data-booth]');
-    const durBtns = document.querySelectorAll('[data-duration]');
-
-    boothBtns.forEach((btn) => {
+  function initPricing() {
+    document.querySelectorAll('[data-booth]').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeBooth = btn.dataset.booth;
-        boothBtns.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-selected', String(active));
-        });
-        updatePricingUI();
+        document.querySelectorAll('[data-booth]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        updatePricing();
       });
     });
 
-    durBtns.forEach((btn) => {
+    document.querySelectorAll('[data-duration]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeDuration = btn.dataset.duration;
-        durBtns.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-selected', String(active));
-        });
-        updatePricingUI();
+        activeDur = btn.dataset.duration;
+        document.querySelectorAll('[data-duration]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        updatePricing();
       });
     });
 
-    updatePricingUI();
+    updatePricing();
   }
 
-  // ------------------------------------------------------------------------
-  // 5. Section 8A — Interactive Phone Gallery Format Demo
-  // ------------------------------------------------------------------------
-  const FORMAT_META = {
-    original: { badge: 'ORIGINAL HD', caption: 'Foto beresolusi penuh siap simpan' },
-    gif: { badge: 'ANIMASI GIF', caption: 'Kompilasi 3 pose bergerak otomatis' },
-    boomerang: { badge: 'BOOMERANG', caption: 'Video loop seru untuk Instagram Story' },
-    live: { badge: 'LIVE PHOTO', caption: 'Momen hidup berdurasi singkat HD' }
-  };
-
-  function initPhoneDemo() {
-    const tabs = document.querySelectorAll('.phone-tab');
-    const badge = document.getElementById('phone-format-badge');
-    const caption = document.getElementById('phone-format-caption');
-    if (!tabs.length || !badge || !caption) return;
-
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const key = tab.dataset.format || 'original';
-        const info = FORMAT_META[key] || FORMAT_META.original;
-        tabs.forEach((t) => t.classList.toggle('is-active', t === tab));
-        badge.textContent = info.badge;
-        caption.textContent = info.caption;
-      });
-    });
-  }
-
-  // ------------------------------------------------------------------------
-  // 6. Modals (Template Preview + Footer Info Modals)
-  // ------------------------------------------------------------------------
-  const INFO_MODALS = {
-    faq: {
-      title: 'Pertanyaan Umum (FAQ)',
-      html: `
-        <div class="faq-item">
-          <strong>Berapa lama waktu setup booth sebelum acara?</strong>
-          Tim kami hadir 60–90 menit sebelum jam sewa dimulai untuk instalasi kamera DSLR, studio lighting, dan pengujian cetak.
-        </div>
-        <div class="faq-item">
-          <strong>Bagaimana tamu mengunduh softfile foto?</strong>
-          Setiap sesi langsung menghasilkan QR Code yang bisa dipindai lewat kamera ponsel tanpa perlu menginstal aplikasi.
-        </div>
-        <div class="faq-item">
-          <strong>Apakah bisa request desain frame sesuai undangan?</strong>
-          Bisa. Anda dapat mengirimkan palet warna, font, monogram, atau logo acara dan tim desain kami akan menyiapkan pratinjaunya.
-        </div>
-      `
-    },
-    'booking-flow': {
-      title: 'Cara Booking Berkisah',
-      html: `
-        <div class="faq-item">
-          <strong>1. Cek Ketersediaan Tanggal</strong>
-          Hubungi admin via WhatsApp dengan tanggal, jam, lokasi venue, dan jenis acara Anda.
-        </div>
-        <div class="faq-item">
-          <strong>2. Pilih Paket &amp; Kunci Jadwal (DP)</strong>
-          Pilih tipe booth dan durasi, lalu lakukan pembayaran DP untuk mengunci tanggal acara Anda.
-        </div>
-        <div class="faq-item">
-          <strong>3. Konsultasi Frame &amp; Hari-H</strong>
-          Pilih atau kustomisasi desain frame sebelum acara, dan tim operator kami akan menangani semuanya di lokasi.
-        </div>
-      `
-    },
-    coverage: {
-      title: 'Area Layanan',
-      html: `
-        <p>Berkisah Photobooth berbasis di <strong>Semarang</strong> dan melayani acara di seluruh <strong>Jawa Tengah &amp; Yogyakarta</strong> (Ungaran, Salatiga, Solo, Magelang, Kudus, Kendal, Pekalongan, dan DIY).</p>
-        <p>Untuk lokasi di luar area Kota Semarang, silakan konsultasikan alamat venue agar tim kami dapat menghitung rincian transport secara transparan.</p>
-      `
-    },
-    privacy: {
-      title: 'Kebijakan Privasi',
-      html: `
-        <p>Data pemesanan seperti nama klien, tanggal acara, dan nomor kontak hanya digunakan untuk keperluan koordinasi operasional acara dan penerbitan invoice resmi Berkisah Photobooth.</p>
-        <p>Galeri acara dapat diatur aksesnya sesuai kebutuhan penyelenggara acara.</p>
-      `
-    },
-    terms: {
-      title: 'Syarat &amp; Ketentuan Sewa',
-      html: `
-        <div class="faq-item">
-          <strong>Kebutuhan Lokasi &amp; Listrik</strong>
-          Venue menyediakan area minimal sekitar 2,5 × 2,5 meter (tergantung tipe booth) serta akses stopkontak listrik standar yang stabil.
-        </div>
-        <div class="faq-item">
-          <strong>Reschedule &amp; Penambahan Jam</strong>
-          Perubahan jadwal mengikuti ketersediaan tanggal. Penambahan durasi di lokasi dapat dilakukan selama jadwal berikutnya tersedia.
-        </div>
-      `
-    },
-    'cloud-policy': {
-      title: 'Kebijakan Cloud Softfile',
-      html: `
-        <p>Seluruh softfile (Foto Original, GIF, Boomerang, dan Live Photo) disimpan di penyimpanan cloud Cloudflare R2 selama masa aktif paket (14 hingga 30 hari pasca-event).</p>
-        <p>Kami menyarankan penyelenggara mengunduh arsip lengkap galeri sebelum masa retensi berakhir.</p>
-      `
-    }
-  };
-
-  function openModal(title, html) {
-    const backdrop = document.getElementById('info-modal');
-    const titleEl = document.getElementById('modal-title');
-    const bodyEl = document.getElementById('modal-body');
-    if (!backdrop || !titleEl || !bodyEl) return;
-
-    titleEl.textContent = title;
-    bodyEl.innerHTML = html;
-    backdrop.classList.add('is-open');
-    backdrop.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeModal() {
-    const backdrop = document.getElementById('info-modal');
-    if (!backdrop) return;
-    backdrop.classList.remove('is-open');
-    backdrop.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
-  }
-
-  function openTemplateModal(index) {
-    const tpl = TEMPLATES[index];
-    if (!tpl) return;
-    const msg = `Halo Berkisah Photobooth, saya tertarik menggunakan desain frame "${tpl.name}" (${tpl.category}). Mohon info paket dan ketersediaannya.`;
-    openModal(tpl.name, `
-      <div style="display:flex;justify-content:center;padding:18px;border-radius:16px;background:var(--bg-secondary);border:1px solid var(--border-subtle);">
-        <div style="width:170px;height:250px;">${buildTemplateArtwork(tpl)}</div>
-      </div>
-      <p><strong>Kategori:</strong> ${tpl.category} · <strong>Format:</strong> ${tpl.layout}</p>
-      <p>${tpl.desc}</p>
-      <a href="${buildWaLink(msg)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--full" style="margin-top:6px;">
-        Pesan dengan Frame Ini
-      </a>
-    `);
-  }
-
-  function initModals() {
-    const closeBtn = document.getElementById('modal-close');
-    const backdrop = document.getElementById('info-modal');
-
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (backdrop) {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) closeModal();
-      });
-    }
-
-    document.querySelectorAll('[data-modal]').forEach((trigger) => {
-      trigger.addEventListener('click', () => {
-        const key = trigger.dataset.modal;
-        const info = INFO_MODALS[key];
-        if (info) openModal(info.title, info.html);
-      });
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeModal();
-        closeDrawer();
-      }
-    });
-  }
-
-  // ------------------------------------------------------------------------
-  // 7. Mobile Drawer
-  // ------------------------------------------------------------------------
   function openDrawer() {
-    const drawer = document.getElementById('mobile-drawer');
-    const btn = document.getElementById('mobile-menu-open');
-    if (!drawer) return;
-    drawer.classList.add('is-open');
-    drawer.setAttribute('aria-hidden', 'false');
-    if (btn) btn.setAttribute('aria-expanded', 'true');
+    const d = document.getElementById('mobile-drawer');
+    if (!d) return;
+    d.classList.add('is-open');
+    d.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
   }
 
   function closeDrawer() {
-    const drawer = document.getElementById('mobile-drawer');
-    const btn = document.getElementById('mobile-menu-open');
-    if (!drawer) return;
-    drawer.classList.remove('is-open');
-    drawer.setAttribute('aria-hidden', 'true');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
+    const d = document.getElementById('mobile-drawer');
+    if (!d) return;
+    d.classList.remove('is-open');
+    d.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
   }
 
-  function initMobileDrawer() {
+  function initDrawer() {
     const openBtn = document.getElementById('mobile-menu-open');
     const closeBtn = document.getElementById('mobile-menu-close');
     const backdrop = document.getElementById('mobile-drawer-backdrop');
@@ -578,175 +1057,22 @@
     if (openBtn) openBtn.addEventListener('click', openDrawer);
     if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
     if (backdrop) backdrop.addEventListener('click', closeDrawer);
-
-    document.querySelectorAll('.drawer-link').forEach((link) => {
-      link.addEventListener('click', closeDrawer);
-    });
-  }
-
-  // ------------------------------------------------------------------------
-  // 8. Scroll Reveal & Animated Counters
-  // ------------------------------------------------------------------------
-  function animateCounter(el) {
-    const target = Number(el.dataset.count || 0);
-    const suffix = el.dataset.suffix || '';
-    const formatId = el.dataset.format === 'id';
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const formatNum = (val) => (formatId ? val.toLocaleString('id-ID') : String(val)) + suffix;
-
-    if (reduceMotion || target <= 0) {
-      el.textContent = formatNum(target);
-      return;
-    }
-
-    const duration = 1200;
-    const start = performance.now();
-
-    function frame(now) {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const current = Math.round(target * eased);
-      el.textContent = formatNum(current);
-      if (progress < 1) requestAnimationFrame(frame);
-    }
-
-    requestAnimationFrame(frame);
-  }
-
-  function initObservers() {
-    const reveals = document.querySelectorAll('.reveal');
-    const counters = document.querySelectorAll('.stat-value[data-count]');
-
-    if (!('IntersectionObserver' in window)) {
-      reveals.forEach((el) => el.classList.add('is-visible'));
-      counters.forEach((el) => animateCounter(el));
-      return;
-    }
-
-    const revealObserver = new IntersectionObserver((entries, obs) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
-        obs.unobserve(entry.target);
-      });
-    }, { threshold: 0.12 });
-
-    reveals.forEach((el) => revealObserver.observe(el));
-
-    const counterObserver = new IntersectionObserver((entries, obs) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        animateCounter(entry.target);
-        obs.unobserve(entry.target);
-      });
-    }, { threshold: 0.35 });
-
-    counters.forEach((el) => counterObserver.observe(el));
-  }
-
-  // ------------------------------------------------------------------------
-  // 9. Language Switcher (ID / EN)
-  // ------------------------------------------------------------------------
-  const I18N = {
-    id: {
-      nav_about: 'Tentang',
-      nav_gallery: 'Galeri',
-      nav_frames: 'Frame',
-      nav_pricing: 'Harga',
-      nav_ecosystem: 'Ekosistem Booth',
-      nav_cta: 'Cek Tanggal',
-      hero_eyebrow: 'Abadikan Setiap Cerita dalam Sekali Jepret',
-      hero_headline: 'Photobooth Estetik & Cetak Instan untuk Setiap Momen Spesial',
-      hero_sub: 'Hasil foto jernih kualitas DSLR studio, desain frame eksklusif, dan softfile digital lengkap (Foto Asli, GIF & Live Photo) langsung via scan QR.',
-      hero_cta_primary: 'Booking Sekarang',
-      hero_cta_secondary: 'Lihat Koleksi Frame',
-      status_dslr: 'Kamera DSLR & Studio Lighting',
-      status_scroll: 'Gulir untuk Menjelajah',
-      status_qr: 'QR Softfile Instan',
-      sec2_title_1: 'Kualitas Studio DSLR',
-      sec2_title_2: '& Softfile Instan',
-      sec2_sub: 'Tanpa ribet, tanpa antre panjang — tamu berpose, foto tercetak rapi, dan softfile langsung siap diunduh di ponsel.',
-      feat1_title: 'Cetak Tajam & Unduh via QR',
-      feat1_desc: 'Setiap sesi foto langsung menghasilkan cetakan foto beresolusi tinggi sekaligus tautan QR Code untuk mengunduh foto original, animasi GIF, Boomerang, dan Live Photo langsung dari browser ponsel tanpa instal aplikasi.',
-      feat2_title: 'Desain Frame & Photostrip Eksklusif',
-      feat2_desc: 'Pilih koleksi template siap pakai atau pesan desain frame kustom sesuai palet acara, logo brand, maupun konsep undangan — dari gaya editorial minimalis, newspaper vintage, hingga nuansa klasik maroon-beige.',
-      audience_title: 'Untuk Siapa Berkisah?',
-      stat_1: 'Event Terlaksana',
-      stat_2: 'Momen Tertangkap',
-      stat_3: 'Desain Frame Unik',
-      pricing_title: 'Pilih Paket Anda',
-      pricing_sub: 'Solusi lengkap untuk mengabadikan momen terbaik di acara Anda.'
-    },
-    en: {
-      nav_about: 'About',
-      nav_gallery: 'Gallery',
-      nav_frames: 'Frames',
-      nav_pricing: 'Pricing',
-      nav_ecosystem: 'Booth System',
-      nav_cta: 'Check Date',
-      hero_eyebrow: 'Capture Every Story in a Single Snap',
-      hero_headline: 'Aesthetic Photobooth & Instant Prints for Every Special Moment',
-      hero_sub: 'Crisp studio DSLR photography, bespoke frame designs, and complete digital softfiles (Original Photo, GIF & Live Photo) via instant QR scan.',
-      hero_cta_primary: 'Book Now',
-      hero_cta_secondary: 'Explore Frame Collection',
-      status_dslr: 'DSLR Camera & Studio Lighting',
-      status_scroll: 'Scroll to Explore',
-      status_qr: 'Instant QR Softfiles',
-      sec2_title_1: 'Studio DSLR Quality',
-      sec2_title_2: '& Instant Softfiles',
-      sec2_sub: 'Effortless and queue-free — guests strike a pose, prints come out sharp, and digital copies are instantly ready on their phones.',
-      feat1_title: 'Sharp Prints & Instant QR Download',
-      feat1_desc: 'Every session produces high-resolution prints alongside an instant QR Code link to download original photos, animated GIFs, Boomerangs, and Live Photos straight from any mobile browser.',
-      feat2_title: 'Exclusive Frame & Photostrip Designs',
-      feat2_desc: 'Pick from ready-made templates or commission a custom frame tailored to your event palette, brand logo, or wedding invitation — from minimalist editorial to classic maroon-beige.',
-      audience_title: 'Who Is Berkisah For?',
-      stat_1: 'Events Handled',
-      stat_2: 'Moments Captured',
-      stat_3: 'Unique Frame Designs',
-      pricing_title: 'Choose Your Package',
-      pricing_sub: 'Complete photobooth solutions to preserve the best moments at your event.'
-    }
-  };
-
-  function initLanguageToggle() {
-    const buttons = document.querySelectorAll('.lang-btn');
-    if (!buttons.length) return;
-
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const lang = btn.dataset.lang === 'en' ? 'en' : 'id';
-        buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
-        document.documentElement.lang = lang;
-
-        const dict = I18N[lang];
-        document.querySelectorAll('[data-i18n]').forEach((el) => {
-          const key = el.dataset.i18n;
-          if (dict[key]) {
-            if (key === 'hero_cta_primary') {
-              const svg = el.querySelector('svg');
-              el.textContent = dict[key] + ' ';
-              if (svg) el.appendChild(svg);
-            } else {
-              el.textContent = dict[key];
-            }
-          }
-        });
-      });
-    });
+    document.querySelectorAll('.drawer-link').forEach((a) => a.addEventListener('click', closeDrawer));
   }
 
   // ------------------------------------------------------------------------
   // Bootstrap
   // ------------------------------------------------------------------------
-  renderHeroCollage();
-  renderTemplates('all');
-  renderReviews();
-  initTemplateFilters();
-  initPricingControls();
-  initPhoneDemo();
-  initModals();
-  initMobileDrawer();
-  initObservers();
-  initLanguageToggle();
+  renderHeroMarquee();
+  renderStudioEventStrip();
+  selectStudioSession(activeStudioSessionId);
+  renderGalleryGrid();
+  initStudioControls();
+  initGalleryControls();
+  initLightbox();
+  initPricing();
+  initDrawer();
+
+  // Live fetch all 96+ sessions from Display database
+  fetchLiveDisplaySessions();
 })();

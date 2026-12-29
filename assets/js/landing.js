@@ -363,20 +363,13 @@
   }
 
   // ------------------------------------------------------------------------
-  // 1. Hero Horizontal Editorial Photo Wall
+  // 1. Hero Single-Row Frameless Filmstrip
   //    Randomized mix of Composite, Live Photo, GIF, and Original DSLR
   // ------------------------------------------------------------------------
-  const ROTATION_CLASSES = [
-    'hero-photo-card--rot-1',
-    'hero-photo-card--rot-2',
-    'hero-photo-card--rot-3',
-    'hero-photo-card--rot-4'
-  ];
-
   const FORMAT_LABELS = {
-    composite: 'Composite',
+    composite: 'Composite Frame',
     live: 'Live Photo',
-    gif: 'GIF',
+    gif: 'Animasi GIF',
     original: 'Original DSLR'
   };
 
@@ -408,39 +401,35 @@
     return available[Math.floor(Math.random() * available.length)];
   }
 
-  function createHeroCardHtml(session, idx, preferredFormat) {
+  function createFilmstripItemHtml(session, idx, preferredFormat) {
     const format = resolveHeroFormat(session, preferredFormat);
-    const isLandscape = format === 'gif' || format === 'original';
-    const cardClass = isLandscape ? 'hero-photo-card--original' : 'hero-photo-card--composite';
-    const rotClass = ROTATION_CLASSES[idx % ROTATION_CLASSES.length];
-    const dateLabel = fmtShortDate(session.timestamp);
-    const metaLine = `${dateLabel ? dateLabel + ' · ' : ''}${FORMAT_LABELS[format]}`;
-
+    const formatLabel = FORMAT_LABELS[format];
     let mediaHtml = '';
+
     if (format === 'live') {
-      const poster = optImg(session.compositeUrl, 380, 72);
+      const poster = optImg(session.compositeUrl, 400, 74);
       mediaHtml = `<video data-src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>`;
     } else if (format === 'gif') {
-      const gifSrc = optGif(session.gifUrl, 440);
-      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(session.gifUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      const gifSrc = optGif(session.gifUrl, 460);
+      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(session.gifUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else if (format === 'original') {
       const origs = session.originalsUrls || [];
       const rawOrig = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
-      const origSrc = optImg(rawOrig, 460, 76);
-      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      const origSrc = optImg(rawOrig, 520, 78);
+      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else {
-      const compSrc = optImg(session.compositeUrl, 380, 76);
-      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      const compSrc = optImg(session.compositeUrl, 400, 78);
+      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     }
 
     return `
-      <article class="hero-photo-card ${cardClass} ${rotClass}" data-open-session="${escapeHtml(session.sessionId)}" data-open-tab="${format}" role="button" tabindex="0" aria-label="Lihat ${FORMAT_LABELS[format]} ${escapeHtml(session.eventName)}">
-        <div class="hero-photo-media">${mediaHtml}</div>
-        <div class="hero-card-caption">
-          <span class="hero-card-event">${escapeHtml(session.eventName)}</span>
-          <span class="hero-card-meta">${escapeHtml(metaLine)}</span>
+      <div class="filmstrip-item" data-open-session="${escapeHtml(session.sessionId)}" data-open-tab="${format}" role="button" tabindex="0" aria-label="Lihat ${formatLabel} ${escapeHtml(session.eventName)}">
+        ${mediaHtml}
+        <div class="filmstrip-overlay">
+          <span class="filmstrip-overlay-title">${escapeHtml(session.eventName)}</span>
+          <span class="filmstrip-overlay-format">${formatLabel}</span>
         </div>
-      </article>
+      </div>
     `;
   }
 
@@ -449,7 +438,7 @@
       heroVideoObserver.disconnect();
       heroVideoObserver = null;
     }
-    const videos = document.querySelectorAll('.hero-photo-wall video[data-src]');
+    const videos = document.querySelectorAll('.hero-filmstrip-wrap video[data-src]');
     if (!videos.length) return;
 
     if (!('IntersectionObserver' in window)) {
@@ -491,23 +480,14 @@
   }
 
   function renderHeroMarquee() {
-    const row1 = document.getElementById('hero-marquee-1');
-    const row2 = document.getElementById('hero-marquee-2');
-    if (!row1 || !row2) return;
+    const row = document.getElementById('hero-filmstrip');
+    if (!row) return;
 
-    const pool = shuffleArray(getDiverseSessions(allSessions, 24));
-    const list1 = pool.slice(0, 10);
-    const list2 = pool.length >= 20 ? pool.slice(10, 20) : shuffleArray(pool).slice(0, 10);
+    const pool = shuffleArray(getDiverseSessions(allSessions, 16)).slice(0, 12);
+    const formats = buildRandomizedFormatCycle(pool.length);
+    const trackHtml = pool.map((s, i) => createFilmstripItemHtml(s, i, formats[i])).join('');
 
-    const formats1 = buildRandomizedFormatCycle(list1.length);
-    const formats2 = buildRandomizedFormatCycle(list2.length);
-
-    const track1 = list1.map((s, i) => createHeroCardHtml(s, i, formats1[i])).join('');
-    const track2 = list2.map((s, i) => createHeroCardHtml(s, i + 1, formats2[i])).join('');
-
-    row1.innerHTML = `<div class="photo-marquee-track">${track1}</div><div class="photo-marquee-track" aria-hidden="true">${track1}</div>`;
-    row2.innerHTML = `<div class="photo-marquee-track">${track2}</div><div class="photo-marquee-track" aria-hidden="true">${track2}</div>`;
-
+    row.innerHTML = `<div class="filmstrip-track">${trackHtml}</div><div class="filmstrip-track" aria-hidden="true">${trackHtml}</div>`;
     setupHeroVideoPlayback();
   }
 
@@ -1084,6 +1064,29 @@
   }
 
   // ------------------------------------------------------------------------
+  // 6. Navbar Scroll Shadow & Floating WhatsApp Visibility (after Hero)
+  // ------------------------------------------------------------------------
+  function initScrollState() {
+    const header = document.getElementById('top');
+    const hero = document.getElementById('hero');
+    const waFloat = document.querySelector('.wa-float');
+
+    const update = () => {
+      if (header) {
+        header.classList.toggle('is-scrolled', window.scrollY > 12);
+      }
+      if (waFloat && hero) {
+        const pastHero = hero.getBoundingClientRect().bottom <= 100;
+        waFloat.classList.toggle('is-visible', pastHero);
+      }
+    };
+
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  }
+
+  // ------------------------------------------------------------------------
   // Bootstrap
   // ------------------------------------------------------------------------
   renderHeroMarquee();
@@ -1094,6 +1097,7 @@
   initGalleryControls();
   initLightbox();
   initDrawer();
+  initScrollState();
 
   fetchLiveDisplaySessions();
 })();

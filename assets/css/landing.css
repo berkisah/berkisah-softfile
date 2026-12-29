@@ -239,33 +239,52 @@ a {
 }
 
 /* ==========================================================================
-   Sticky Header
+   Floating Glass Navbar
    ========================================================================== */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(247, 242, 234, 0.9);
+  padding: 12px 20px 0;
+  pointer-events: none;
+}
+
+.nav-shell {
+  width: min(1200px, 100%);
+  margin-inline: auto;
+  padding: 0 22px;
+  border-radius: var(--radius-pill);
+  background: rgba(247, 242, 234, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-subtle);
+  border: 1px solid transparent;
+  box-shadow: none;
+  pointer-events: auto;
+  transition: border-color 0.28s ease, box-shadow 0.28s ease, background-color 0.28s ease;
+}
+
+.site-header.is-scrolled .nav-shell {
+  background: rgba(247, 242, 234, 0.92);
+  border-color: rgba(92, 26, 36, 0.12);
+  box-shadow: 0 10px 28px -14px rgba(42, 21, 24, 0.16);
 }
 
 .nav-inner {
-  height: var(--nav-height);
+  height: 62px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 24px;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .brand-logo-img {
-  height: 38px;
+  height: 44px;
   width: auto;
   object-fit: contain;
 }
@@ -285,19 +304,21 @@ a {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 30px;
+  gap: 32px;
   list-style: none;
 }
 
 .nav-links a {
-  font-size: 0.87rem;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--text-secondary);
-  transition: color 0.2s ease;
+  color: var(--text-primary);
+  opacity: 0.82;
+  transition: color 0.2s ease, opacity 0.2s ease;
 }
 
 .nav-links a:hover {
   color: var(--maroon-primary);
+  opacity: 1;
 }
 
 .nav-actions {
@@ -413,11 +434,16 @@ a {
 }
 
 /* ==========================================================================
-   Section 1 — Photo-First Hero & Horizontal Editorial Photo Wall
+   Section 1 — Editorial Hero & Single-Row Frameless Filmstrip
    ========================================================================== */
 .hero {
-  padding-top: clamp(20px, 2.8vw, 32px);
-  padding-bottom: clamp(24px, 3.5vw, 40px);
+  min-height: calc(92svh - 74px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-top: clamp(44px, 7vh, 78px);
+  padding-bottom: clamp(28px, 4.5vh, 48px);
+  gap: clamp(32px, 5vh, 52px);
   background: var(--bg-primary);
   overflow-x: clip;
 }
@@ -427,212 +453,149 @@ a {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: clamp(28px, 4vw, 42px);
 }
 
-.hero-brand-lockup {
-  font-family: var(--font-display);
-  font-size: clamp(3.15rem, 7.2vw, 5.85rem);
-  line-height: 0.94;
+.hero-eyebrow {
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--maroon-primary);
-  margin-top: 14px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--maroon-muted);
+  margin-bottom: 16px;
 }
 
-.hero-tagline {
+.hero-headline {
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.35vw, 1.95rem);
-  font-style: italic;
-  font-weight: 500;
+  font-size: clamp(2.35rem, 4.6vw, 4.15rem);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.022em;
   color: var(--text-primary);
-  margin-top: 6px;
-  margin-bottom: 18px;
+  max-width: 960px;
+  margin-bottom: 16px;
 }
 
-.hero-format-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 22px;
-}
-
-.hero-format-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  background: rgba(253, 251, 247, 0.85);
-  border: 1px solid var(--border-subtle);
-  font-size: 0.79rem;
-  font-weight: 500;
+.hero-subheadline {
+  font-size: clamp(0.95rem, 1.12vw, 1.03rem);
+  line-height: 1.62;
   color: var(--text-secondary);
-  cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
-}
-
-.hero-format-chip:hover {
-  background: var(--bg-surface);
-  border-color: var(--maroon-primary);
-  color: var(--maroon-primary);
-}
-
-.chip-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--maroon-primary);
-}
-
-.chip-dot--live {
-  background: var(--accent-live-dot);
+  max-width: 600px;
+  margin-bottom: 28px;
 }
 
 .hero-ctas {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 14px 24px;
 }
 
-/* Horizontal Editorial Photo Wall */
-.hero-photo-wall {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+.hero-ghost-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 1px solid rgba(42, 21, 24, 0.28);
+  transition: color 0.2s ease, border-color 0.2s ease;
 }
 
-.photo-marquee-row {
+.hero-ghost-link:hover {
+  color: var(--maroon-primary);
+  border-bottom-color: var(--maroon-primary);
+}
+
+/* Single-Row Frameless Filmstrip */
+.hero-filmstrip-wrap {
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+
+.hero-filmstrip-row {
   display: flex;
   width: max-content;
   will-change: transform;
+  animation: marqueeLeft 88s linear infinite;
 }
 
-.photo-marquee-row--left {
-  animation: marqueeLeft 72s linear infinite;
+.hero-filmstrip-wrap:hover .hero-filmstrip-row {
+  animation-play-state: paused;
 }
 
-.photo-marquee-row--right {
-  animation: marqueeRight 78s linear infinite;
-}
-
-.photo-marquee-track {
+.filmstrip-track {
   display: flex;
-  align-items: center;
-  gap: 18px;
-  padding-right: 18px;
-  padding-block: 8px;
+  align-items: stretch;
+  gap: 15px;
+  padding-right: 15px;
 }
 
-/* Curated Matted Print Cards */
-.hero-photo-card {
+.filmstrip-item {
   position: relative;
-  border-radius: 12px;
-  background: var(--bg-surface);
-  padding: 8px 8px 11px;
-  border: 1px solid var(--border-card);
-  box-shadow: var(--shadow-print);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: transform 0.38s var(--ease-editorial), box-shadow 0.38s var(--ease-editorial), border-color 0.25s ease;
-}
-
-.hero-photo-card--composite {
-  width: 178px;
-}
-
-.hero-photo-card--original {
-  width: 232px;
-}
-
-/* Controlled, subtle 4-step editorial rotation cadence */
-.hero-photo-card--rot-1 {
-  transform: rotate(-0.85deg);
-}
-
-.hero-photo-card--rot-2 {
-  transform: rotate(0.55deg);
-}
-
-.hero-photo-card--rot-3 {
-  transform: rotate(-0.4deg);
-}
-
-.hero-photo-card--rot-4 {
-  transform: rotate(0.8deg);
-}
-
-.hero-photo-card:hover {
-  transform: translateY(-4px) rotate(0deg);
-  box-shadow: var(--shadow-print-hover);
-  border-color: rgba(92, 26, 36, 0.32);
-  z-index: 4;
-}
-
-.hero-photo-media {
-  position: relative;
+  height: 274px;
+  flex: 0 0 auto;
   border-radius: 7px;
   overflow: hidden;
   background: var(--bg-secondary);
+  cursor: pointer;
 }
 
-.hero-photo-card--composite .hero-photo-media {
-  aspect-ratio: 2 / 3;
-}
-
-.hero-photo-card--original .hero-photo-media {
-  aspect-ratio: 6 / 5;
-}
-
-.hero-photo-media img,
-.hero-photo-media video {
-  width: 100%;
+.filmstrip-item img,
+.filmstrip-item video {
+  display: block;
   height: 100%;
+  width: auto;
+  max-width: none;
   object-fit: cover;
-  object-position: center top;
   transition: transform 0.5s var(--ease-editorial);
 }
 
-.hero-photo-card--original .hero-photo-media img {
-  object-position: center 22%;
+.filmstrip-item:hover img,
+.filmstrip-item:hover video {
+  transform: scale(1.03);
 }
 
-.hero-photo-card:hover .hero-photo-media img,
-.hero-photo-card:hover .hero-photo-media video {
-  transform: scale(1.025);
-}
-
-.hero-card-caption {
-  margin-top: 8px;
-  padding-inline: 2px;
+.filmstrip-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 40px 14px 12px;
+  background: linear-gradient(
+    to top,
+    rgba(28, 8, 12, 0.86) 0%,
+    rgba(28, 8, 12, 0.44) 55%,
+    transparent 100%
+  );
+  color: var(--text-on-dark);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
-.hero-card-event {
-  font-size: 0.76rem;
+.filmstrip-item:hover .filmstrip-overlay,
+.filmstrip-item:focus-visible .filmstrip-overlay {
+  opacity: 1;
+}
+
+.filmstrip-overlay-title {
+  font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-primary);
-  letter-spacing: -0.005em;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.2s ease;
 }
 
-.hero-photo-card:hover .hero-card-event {
-  color: var(--maroon-primary);
-}
-
-.hero-card-meta {
+.filmstrip-overlay-format {
   font-size: 0.68rem;
-  font-weight: 400;
-  color: var(--text-muted);
+  color: var(--accent-champagne);
+  letter-spacing: 0.04em;
 }
 
 /* ==========================================================================
@@ -1361,7 +1324,7 @@ a {
   color: var(--text-on-dark-muted);
 }
 
-/* Floating WhatsApp */
+/* Floating WhatsApp (Hidden in Hero, Revealed after scrolling past Hero) */
 .wa-float {
   position: fixed;
   right: 20px;
@@ -1378,10 +1341,19 @@ a {
   box-shadow: 0 14px 30px -8px rgba(37, 9, 14, 0.36);
   font-size: 0.84rem;
   font-weight: 600;
-  transition: transform 0.22s var(--ease-editorial), background-color 0.2s ease;
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition: opacity 0.32s var(--ease-editorial), transform 0.32s var(--ease-editorial), background-color 0.2s ease;
 }
 
-.wa-float:hover {
+.wa-float.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.wa-float.is-visible:hover {
   transform: translateY(-2px);
   background: var(--maroon-dark);
 }
@@ -1619,6 +1591,22 @@ a {
     width: min(1240px, 100% - 28px);
   }
 
+  .site-header {
+    padding: 10px 14px 0;
+  }
+
+  .nav-shell {
+    padding: 0 16px;
+  }
+
+  .nav-inner {
+    height: 58px;
+  }
+
+  .brand-logo-img {
+    height: 36px;
+  }
+
   .nav-links,
   .nav-cta-desktop {
     display: none;
@@ -1628,26 +1616,20 @@ a {
     display: inline-flex;
   }
 
-  .hero-photo-wall {
-    gap: 14px;
+  .hero {
+    min-height: calc(88svh - 68px);
+    padding-top: 32px;
+    padding-bottom: 24px;
+    gap: 28px;
   }
 
-  .photo-marquee-track {
+  .filmstrip-item {
+    height: 220px;
+  }
+
+  .filmstrip-track {
     gap: 14px;
     padding-right: 14px;
-  }
-
-  .hero-photo-card {
-    padding: 6px 6px 9px;
-    border-radius: 10px;
-  }
-
-  .hero-photo-card--composite {
-    width: 144px;
-  }
-
-  .hero-photo-card--original {
-    width: 192px;
   }
 
   .studio-stage {
@@ -1723,23 +1705,38 @@ a {
     width: calc(100% - 24px);
   }
 
-  .hero-brand-lockup {
-    font-size: clamp(2.75rem, 12vw, 3.5rem);
+  .hero-eyebrow {
+    font-size: 10.5px;
+    letter-spacing: 0.13em;
+    margin-bottom: 12px;
   }
 
-  .eyebrow {
-    font-size: 0.66rem;
-    padding: 5px 11px;
-    letter-spacing: 0.06em;
+  .hero-headline {
+    font-size: clamp(2.15rem, 9.6vw, 2.75rem);
+    margin-bottom: 14px;
+  }
+
+  .hero-subheadline {
+    font-size: 0.92rem;
+    margin-bottom: 22px;
   }
 
   .hero-ctas {
-    gap: 8px;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .hero-ctas .btn {
-    padding: 11px 17px;
-    font-size: 0.82rem;
+    padding: 12px 22px;
+    font-size: 0.86rem;
+  }
+
+  .filmstrip-item {
+    height: 190px;
+  }
+
+  .brand-logo-img {
+    height: 34px;
   }
 
   .pose-thumb-btn {
@@ -1757,27 +1754,6 @@ a {
 
   .output-viewport--wide {
     aspect-ratio: 6 / 5;
-  }
-
-  .hero-format-chips {
-    gap: 6px;
-  }
-
-  .hero-format-chip {
-    padding: 5px 11px;
-    font-size: 0.75rem;
-  }
-
-  .hero-photo-card--composite {
-    width: 132px;
-  }
-
-  .hero-photo-card--original {
-    width: 174px;
-  }
-
-  .brand-logo-img {
-    height: 32px;
   }
 
   .showcase-grid,
@@ -1845,17 +1821,19 @@ a {
     scroll-behavior: auto;
   }
 
-  .photo-marquee-row,
+  .hero-filmstrip-row,
   .ticker-track,
   .pulse-dot {
     animation: none !important;
   }
 
   .btn,
-  .hero-photo-card,
+  .filmstrip-item img,
+  .filmstrip-item video,
+  .filmstrip-overlay,
   .gallery-card,
   .gallery-card-media img,
-  .hero-photo-media img {
+  .wa-float {
     transition: none !important;
   }
 }

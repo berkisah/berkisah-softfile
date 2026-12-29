@@ -19,42 +19,44 @@
   <link rel="preconnect" href="https://wsrv.nl" crossorigin>
   <link rel="preconnect" href="https://media.berkisah.my.id" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./assets/css/landing.css?v=9">
+  <link rel="stylesheet" href="./assets/css/landing.css?v=10">
 </head>
 <body>
   <!-- =====================================================================
-       STICKY NAVBAR
+       FLOATING GLASS NAVBAR
        ===================================================================== -->
   <header class="site-header" id="top">
-    <div class="container nav-inner">
-      <a href="#top" class="brand-mark" aria-label="Berkisah Photobooth">
-        <img src="./assets/logo_berkisah.png" alt="Berkisah Photobooth" class="brand-logo-img">
-      </a>
+    <div class="nav-shell">
+      <div class="nav-inner">
+        <a href="#top" class="brand-mark" aria-label="Berkisah Photobooth">
+          <img src="./assets/logo_berkisah.png" alt="Berkisah Photobooth" class="brand-logo-img">
+        </a>
 
-      <nav aria-label="Navigasi Utama">
-        <ul class="nav-links">
-          <li><a href="#studio">4 Hasil Sesi</a></li>
-          <li><a href="#galeri">Galeri Momen</a></li>
-          <li><a href="#kualitas">Kualitas Studio</a></li>
-          <li><a href="./display.html">Full Display ↗</a></li>
-        </ul>
-      </nav>
+        <nav aria-label="Navigasi Utama">
+          <ul class="nav-links">
+            <li><a href="#studio">4 Hasil Sesi</a></li>
+            <li><a href="#galeri">Galeri Momen</a></li>
+            <li><a href="#kualitas">Kualitas Studio</a></li>
+            <li><a href="./display.html">Full Display ↗</a></li>
+          </ul>
+        </nav>
 
-      <div class="nav-actions">
-        <a
-          href="https://wa.me/62895622679939?text=Halo%20Berkisah%20Photobooth%2C%20saya%20ingin%20cek%20ketersediaan%20tanggal%20acara."
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn--primary btn--sm nav-cta-desktop"
-        >Cek Tanggal</a>
-        <button type="button" class="mobile-menu-btn" id="mobile-menu-open" aria-label="Buka Menu" aria-expanded="false">
-          <span>Menu</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="7" x2="21" y2="7"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="17" x2="21" y2="17"></line>
-          </svg>
-        </button>
+        <div class="nav-actions">
+          <a
+            href="https://wa.me/62895622679939?text=Halo%20Berkisah%20Photobooth%2C%20saya%20ingin%20cek%20ketersediaan%20tanggal%20acara."
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn--primary btn--sm nav-cta-desktop"
+          >Cek Tanggal</a>
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-open" aria-label="Buka Menu" aria-expanded="false">
+            <span>Menu</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="7" x2="21" y2="7"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="17" x2="21" y2="17"></line>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -88,15 +90,32 @@
 
   <main>
     <!-- ===================================================================
-         SECTION 1: PHOTO-FIRST HERO (REAL DISPLAY PHOTO SHOWCASE)
+         SECTION 1: EDITORIAL HERO + SINGLE-ROW FRAMELESS FILMSTRIP
          =================================================================== -->
-    <section class="hero" aria-label="Showcase Foto Asli Berkisah Photobooth">
-      <h1 class="sr-only">Berkisah Photobooth — Showcase Hasil Foto, Live Photo, GIF &amp; DSLR</h1>
+    <section class="hero" id="hero" aria-label="Berkisah Photobooth">
+      <div class="container hero-top">
+        <p class="hero-eyebrow">PHOTOBOOTH DSLR · SEMARANG, JATENG &amp; JOGJA</p>
 
-      <!-- 2-Row Real Photo Showcase pulled from Display -->
-      <div class="hero-photo-wall" aria-label="Kolase Foto Acara Berkisah">
-        <div class="photo-marquee-row photo-marquee-row--left" id="hero-marquee-1"></div>
-        <div class="photo-marquee-row photo-marquee-row--right" id="hero-marquee-2"></div>
+        <h1 class="hero-headline">Momen nyata, cetak tajam di tangan.</h1>
+
+        <p class="hero-subheadline">
+          Layanan photobooth DSLR dengan cetak instan, Live Photo, animasi GIF, dan galeri QR tanpa aplikasi untuk wedding, corporate, dan private event.
+        </p>
+
+        <div class="hero-ctas">
+          <a
+            href="https://wa.me/62895622679939?text=Halo%20Berkisah%20Photobooth%2C%20saya%20ingin%20cek%20ketersediaan%20tanggal%20acara."
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn--primary"
+          >Cek Ketersediaan Tanggal</a>
+          <a href="#studio" class="hero-ghost-link">Lihat 4 Hasil Sesi ↓</a>
+        </div>
+      </div>
+
+      <!-- Single-Row Frameless Filmstrip pulled dynamically from Display -->
+      <div class="hero-filmstrip-wrap" aria-label="Galeri Filmstrip Acara Berkisah">
+        <div class="hero-filmstrip-row" id="hero-filmstrip"></div>
       </div>
     </section>
 
@@ -442,6 +461,6 @@
     </div>
   </div>
 
-  <script src="./assets/js/landing.js?v=9"></script>
+  <script src="./assets/js/landing.js?v=10"></script>
 </body>
 </html>

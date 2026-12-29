@@ -762,6 +762,12 @@ html.dark .brand-logo-img {
   pointer-events: none;
 }
 
+@media (max-width: 899px) {
+  .showcase-track {
+    display: none;
+  }
+}
+
 .showcase-sticky {
   position: sticky;
   top: 0;
@@ -1277,10 +1283,13 @@ html.dark .brand-logo-img {
   overflow-x: auto;
   padding-bottom: 6px;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .event-selector-strip::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
 .event-pill-btn {
@@ -1327,6 +1336,14 @@ html.dark .brand-logo-img {
   border: 1px solid var(--border);
   background: var(--background);
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.studio-mobile-tabs::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .studio-mob-tab {
@@ -1605,11 +1622,14 @@ html.dark .brand-logo-img {
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .mode-switcher::-webkit-scrollbar,
 .category-pills::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
 .mode-btn,

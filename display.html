@@ -90,6 +90,10 @@
       gap: 28px;
     }
 
+    .session-grid.is-landscape-mode {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     .session-card {
       background: var(--card-bg);
       border-radius: 16px;
@@ -118,6 +122,42 @@
       aspect-ratio: 2/3;
       overflow: hidden;
       background-color: #f0e9df;
+    }
+
+    .image-wrapper.is-wide {
+      aspect-ratio: 6/5;
+    }
+
+    .session-card video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background-color: #f0e9df;
+    }
+
+    .card-live-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(37, 9, 14, 0.74);
+      color: #faf5ed;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .card-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #68b684;
     }
 
     .skeleton-card {
@@ -557,7 +597,8 @@
         width: 100%;
         padding: 20px 14px;
       }
-      .session-grid {
+      .session-grid,
+      .session-grid.is-landscape-mode {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
         width: 100%;
@@ -663,6 +704,68 @@
       flex-wrap: wrap;
       font-size: 0.82rem;
       color: var(--text-muted);
+    }
+
+    .display-mode-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: #fdfbf7;
+      border: 1px solid rgba(100, 13, 13, 0.14);
+      box-shadow: 0 6px 18px -8px rgba(100, 13, 13, 0.12);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .display-mode-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .display-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #6c524e;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .display-mode-btn:hover {
+      background: rgba(100, 13, 13, 0.06);
+      color: var(--primary);
+    }
+
+    .display-mode-btn.is-active {
+      background: var(--primary);
+      color: #faf5ed;
+      font-weight: 600;
+      box-shadow: 0 4px 12px -4px rgba(100, 13, 13, 0.35);
+    }
+
+    @media (max-width: 640px) {
+      .display-mode-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        border-radius: 18px;
+        padding: 6px;
+        gap: 4px;
+      }
+
+      .display-mode-btn {
+        padding: 7px 12px;
+        font-size: 0.78rem;
+      }
     }
 
     .badge-tag {
@@ -1010,8 +1113,13 @@
     <div class="event-subtitle" id="event-subtitle">Galeri pilihan momen terbaik Berkisah Photobooth</div>
 
     <div class="hero-actions" id="hero-actions">
+      <div class="display-mode-bar" role="tablist" aria-label="Kategori Format Foto">
+        <button type="button" class="display-mode-btn is-active" data-view-mode="composite" role="tab" aria-selected="true">Frame Composite</button>
+        <button type="button" class="display-mode-btn" data-view-mode="live" role="tab" aria-selected="false"><span class="card-live-dot"></span>Live Photo</button>
+        <button type="button" class="display-mode-btn" data-view-mode="gif" role="tab" aria-selected="false">Animasi GIF</button>
+        <button type="button" class="display-mode-btn" data-view-mode="original" role="tab" aria-selected="false">Original Photo</button>
+      </div>
       <div class="hero-actions-hint" id="heroActionsHint">
-        <span class="badge-tag">Template • Live Photo • GIF • Foto Original</span>
         <span class="session-count-text" id="sessionCountText">Memuat koleksi...</span>
       </div>
     </div>
@@ -1091,6 +1199,9 @@
     let headerInitialized = false;
     let sortOrder = 'newest';
     let fetchGeneration = 0;
+    let activeViewMode = 'composite';
+    let liveVideoObserver = null;
+    const allLoadedSessions = [];
     const loadedSessionsMap = new Map();
 
     const grid = document.getElementById('session-grid');
@@ -1112,15 +1223,34 @@
       hour: '2-digit', minute: '2-digit'
     });
 
-    const optimizeImg = (url) => {
+    const optimizeImg = (url, width = 420) => {
       if (!url) return '';
       if (url.includes('wsrv.nl')) return url;
       try {
-        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=300&output=webp&q=50&il=1`;
+        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&output=webp&q=72&il=1`;
       } catch (_) {
         return url;
       }
     };
+
+    const optimizeGifThumb = (url, width = 440) => {
+      if (!url) return '';
+      if (url.includes('wsrv.nl')) return url;
+      try {
+        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&n=-1&output=webp&q=70`;
+      } catch (_) {
+        return url;
+      }
+    };
+
+    function dedupeOriginals(urls) {
+      const clean = (Array.isArray(urls) ? urls : []).map(cleanMediaUrl).filter(Boolean);
+      const unique = [...new Set(clean)];
+      if (unique.some((u) => /\/original_\d+\./i.test(u))) {
+        return unique.filter((u) => /\/original_\d+\./i.test(u));
+      }
+      return unique;
+    }
 
     const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
     const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
@@ -1289,6 +1419,122 @@
       return found ? { success: true, data: await enrichFromPhotoSessionsIfMissing(found) } : { success: false, error: 'Sesi display tidak ditemukan' };
     }
 
+    function matchesViewMode(session, mode) {
+      if (!session) return false;
+      if (mode === 'live') return Boolean(session.liveCompositeUrl);
+      if (mode === 'gif') return Boolean(session.gifUrl);
+      if (mode === 'original') return dedupeOriginals(session.originalsUrls).length > 0;
+      return Boolean(session.compositeUrl || session.gifUrl || (session.originalsUrls && session.originalsUrls[0]));
+    }
+
+    function buildSessionCard(session, mode) {
+      const card = document.createElement('a');
+      card.className = 'session-card';
+      card.href = 'javascript:void(0)';
+      card.onclick = (e) => {
+        e.preventDefault();
+        openModal(session.sessionId);
+      };
+
+      const isWide = mode === 'gif' || mode === 'original';
+      const fallbackSvg = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMGU5ZGYiLz48L3N2Zz4=';
+      let mediaHtml = '';
+
+      if (mode === 'live' && session.liveCompositeUrl) {
+        const posterUrl = optimizeImg(session.compositeUrl || '', 420);
+        mediaHtml = `
+          <span class="card-live-badge"><span class="card-live-dot"></span>Live</span>
+          <video data-src="${escapeAttr(session.liveCompositeUrl)}" ${posterUrl ? `poster="${escapeAttr(posterUrl)}"` : ''} muted loop playsinline webkit-playsinline preload="none"></video>
+        `;
+      } else if (mode === 'gif' && session.gifUrl) {
+        const gifThumb = optimizeGifThumb(session.gifUrl, 440);
+        mediaHtml = `<img src="${escapeAttr(gifThumb)}" data-raw-url="${escapeAttr(session.gifUrl)}" alt="Animasi GIF" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='${fallbackSvg}'; this.classList.add('loaded')">`;
+      } else if (mode === 'original') {
+        const origs = dedupeOriginals(session.originalsUrls);
+        const rawOrig = origs[0] || session.compositeUrl || '';
+        const origThumb = optimizeImg(rawOrig, 520);
+        mediaHtml = `<img src="${escapeAttr(origThumb)}" data-raw-url="${escapeAttr(rawOrig)}" alt="Original Photo" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='${fallbackSvg}'; this.classList.add('loaded')">`;
+      } else {
+        const originalImgUrl = session.compositeUrl || session.gifUrl || (session.originalsUrls && session.originalsUrls[0]) || '';
+        const imgUrl = optimizeImg(originalImgUrl, 420);
+        mediaHtml = `<img src="${escapeAttr(imgUrl)}" data-raw-url="${escapeAttr(originalImgUrl)}" alt="Photo Session" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='${fallbackSvg}'; this.classList.add('loaded')">`;
+      }
+
+      card.innerHTML = `
+        <div class="image-wrapper ${isWide ? 'is-wide' : ''}">
+          ${mediaHtml}
+          <div class="view-btn">Lihat Foto</div>
+        </div>
+        <div class="card-content">
+          <div class="session-date">${fmtDate(session.timestamp)}</div>
+          <div class="session-id">${escapeHtmlText(session.eventName || 'Berkisah Showcase')}</div>
+        </div>
+      `;
+      return card;
+    }
+
+    function setupDisplayVideoObserver() {
+      if (liveVideoObserver) {
+        liveVideoObserver.disconnect();
+        liveVideoObserver = null;
+      }
+      if (activeViewMode !== 'live' || !('IntersectionObserver' in window)) return;
+
+      const videos = grid.querySelectorAll('video[data-src]');
+      liveVideoObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          const vid = entry.target;
+          if (entry.isIntersecting) {
+            if (!vid.src && vid.dataset.src) {
+              vid.src = vid.dataset.src;
+              vid.load();
+            }
+            vid.play().catch(() => {});
+          } else if (!vid.paused) {
+            vid.pause();
+          }
+        });
+      }, { rootMargin: '160px', threshold: 0.1 });
+
+      videos.forEach((v) => liveVideoObserver.observe(v));
+    }
+
+    function rerenderGridForMode() {
+      if (liveVideoObserver) {
+        liveVideoObserver.disconnect();
+        liveVideoObserver = null;
+      }
+      const isWide = activeViewMode === 'gif' || activeViewMode === 'original';
+      grid.classList.toggle('is-landscape-mode', isWide);
+      grid.innerHTML = '';
+
+      const matching = allLoadedSessions.filter((s) => matchesViewMode(s, activeViewMode));
+      matching.forEach((session) => {
+        grid.appendChild(buildSessionCard(session, activeViewMode));
+      });
+      setupDisplayVideoObserver();
+
+      if (matching.length < 12 && hasMore && !isLoading) {
+        loadMore();
+      } else if (matching.length === 0 && !hasMore) {
+        grid.innerHTML = '<div class="empty-state">Belum ada foto untuk kategori ini.</div>';
+      }
+    }
+
+    document.querySelectorAll('.display-mode-btn[data-view-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.viewMode || 'composite';
+        if (nextMode === activeViewMode) return;
+        activeViewMode = nextMode;
+        document.querySelectorAll('.display-mode-btn[data-view-mode]').forEach((b) => {
+          const act = b === btn;
+          b.classList.toggle('is-active', act);
+          b.setAttribute('aria-selected', String(act));
+        });
+        rerenderGridForMode();
+      });
+    });
+
     async function loadMore() {
       if (isLoading || !hasMore) return;
       isLoading = true;
@@ -1306,6 +1552,7 @@
         grid.insertAdjacentHTML('beforeend', skeletonHTML);
       }
 
+      let shouldContinueLoad = false;
       try {
         const payload = await fetchDisplayPage(limit, offset, !headerInitialized, sortOrder);
         if (myGeneration !== fetchGeneration) return;
@@ -1319,34 +1566,22 @@
 
         const sessions = payload.sessions || [];
         if (sessions.length > 0) {
+          let addedVisibleCount = 0;
           sessions.forEach(session => {
+            if (!loadedSessionsMap.has(session.sessionId)) {
+              allLoadedSessions.push(session);
+            }
             loadedSessionsMap.set(session.sessionId, session);
-            const card = document.createElement('a');
-            card.className = 'session-card';
-            card.href = 'javascript:void(0)';
-            card.onclick = (e) => {
-              e.preventDefault();
-              openModal(session.sessionId);
-            };
-
-            const originalImgUrl = session.compositeUrl || session.gifUrl || (session.originalsUrls && session.originalsUrls[0]) || '';
-            const imgUrl = optimizeImg(originalImgUrl);
-
-            card.innerHTML = `
-              <div class="image-wrapper">
-                <img src="${imgUrl}" data-raw-url="${escapeAttr(originalImgUrl)}" alt="Photo Session" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMGU5ZGYiLz48L3N2Zz4='; this.classList.add('loaded')">
-                <div class="view-btn">Lihat Foto</div>
-              </div>
-              <div class="card-content">
-                <div class="session-date">${fmtDate(session.timestamp)}</div>
-                <div class="session-id">${escapeHtmlText(session.eventName || 'Berkisah Showcase')}</div>
-              </div>
-            `;
-            grid.appendChild(card);
+            if (matchesViewMode(session, activeViewMode)) {
+              grid.appendChild(buildSessionCard(session, activeViewMode));
+              addedVisibleCount++;
+            }
           });
+          setupDisplayVideoObserver();
 
           offset += sessions.length;
           hasMore = payload.hasMore;
+          if (addedVisibleCount === 0 && hasMore) shouldContinueLoad = true;
         } else if (offset === 0) {
           grid.innerHTML = '<div class="empty-state">Belum ada foto yang dipilih untuk ditampilkan di Display.<br><span style="font-size:0.9rem; opacity:0.75;">Pilih sesi foto dari aplikasi Berkisah Android lalu tekan "Tampilkan di Display".</span></div>';
           document.getElementById('hero-actions').style.display = 'none';
@@ -1363,6 +1598,11 @@
       } finally {
         isLoading = false;
         loadingEl.style.display = 'none';
+      }
+
+      const visibleCount = grid.querySelectorAll('.session-card').length;
+      if (hasMore && (shouldContinueLoad || (activeViewMode !== 'composite' && visibleCount < 12))) {
+        loadMore();
       }
     }
 

@@ -49,7 +49,7 @@
     if (!url) return '';
     if (url.includes('wsrv.nl')) return url;
     const w = width || 480;
-    const q = quality || 74;
+    const q = quality || 76;
     return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&output=webp&q=${q}&il=1`;
   }
 
@@ -57,7 +57,7 @@
     if (!url) return '';
     if (url.includes('wsrv.nl')) return url;
     const w = width || 480;
-    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&n=-1&output=webp&q=70`;
+    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&n=-1&output=webp&q=72`;
   }
 
   function fmtShortDate(ts) {
@@ -82,7 +82,6 @@
     return 'party';
   }
 
-  // Fallback handler for any wsrv.nl image -> raw Cloudflare R2 URL
   window.__berkisahImgFallback = function (imgEl) {
     const raw = imgEl && imgEl.dataset ? imgEl.dataset.raw : '';
     if (raw && imgEl.dataset.triedRaw !== '1') {
@@ -327,12 +326,9 @@
     allSessions = sessions;
     sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
 
-    const navCount = document.getElementById('nav-session-count');
     const totalEl = document.getElementById('total-display-count');
-    if (navCount) navCount.textContent = `${totalCount}+ Momen Asli`;
     if (totalEl) totalEl.textContent = String(totalCount);
 
-    // Refresh UI if new newest session exists or expand gallery & studio selector
     renderStudioEventStrip();
     if (!sessionsById.has(activeStudioSessionId) || prevFirstId !== allSessions[0].sessionId) {
       const fullFeatured = getFullFeaturedSessions();
@@ -367,25 +363,34 @@
   }
 
   // ------------------------------------------------------------------------
-  // 1. Hero Real Photo Marquee
+  // 1. Hero Horizontal Editorial Photo Wall
+  //    Row 1: Consistent 2:3 Printed Composite Frames
+  //    Row 2: Consistent 6:5 Candid DSLR Studio Portraits
   // ------------------------------------------------------------------------
+  const ROTATION_CLASSES = [
+    'hero-photo-card--rot-1',
+    'hero-photo-card--rot-2',
+    'hero-photo-card--rot-3',
+    'hero-photo-card--rot-4'
+  ];
+
   function createHeroCardHtml(session, idx, useOriginal) {
-    const isOrig = useOriginal && session.originalsUrls && session.originalsUrls[0];
+    const hasOrig = Boolean(session.originalsUrls && session.originalsUrls[0]);
+    const isOrig = useOriginal && hasOrig;
     const rawUrl = isOrig ? session.originalsUrls[0] : session.compositeUrl;
-    const thumbUrl = optImg(rawUrl, isOrig ? 420 : 340, 72);
+    const thumbUrl = optImg(rawUrl, isOrig ? 460 : 380, 76);
     const cardClass = isOrig ? 'hero-photo-card--original' : 'hero-photo-card--composite';
-    const tiltClass = idx % 2 === 0 ? 'hero-photo-card--tilt-l' : 'hero-photo-card--tilt-r';
-    const badgeText = isOrig ? 'ORIGINAL DSLR' : session.liveCompositeUrl ? 'FRAME + LIVE' : 'COMPOSITE';
+    const rotClass = ROTATION_CLASSES[idx % ROTATION_CLASSES.length];
+    const dateLabel = fmtShortDate(session.timestamp);
 
     return `
-      <article class="hero-photo-card ${cardClass} ${tiltClass}" data-open-session="${escapeHtml(session.sessionId)}" role="button" tabindex="0" aria-label="Lihat foto ${escapeHtml(session.eventName)}">
+      <article class="hero-photo-card ${cardClass} ${rotClass}" data-open-session="${escapeHtml(session.sessionId)}" role="button" tabindex="0" aria-label="Lihat sesi ${escapeHtml(session.eventName)}">
         <div class="hero-photo-media">
-          <span class="hero-card-badge">${badgeText}</span>
           <img src="${escapeHtml(thumbUrl)}" data-raw="${escapeHtml(rawUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">
         </div>
         <div class="hero-card-caption">
           <span class="hero-card-event">${escapeHtml(session.eventName)}</span>
-          <span class="hero-card-open">4 Hasil ↗</span>
+          <span class="hero-card-meta">${escapeHtml(dateLabel)}</span>
         </div>
       </article>
     `;
@@ -398,10 +403,11 @@
 
     const diverse = getDiverseSessions(allSessions, 16);
     const list1 = diverse.slice(0, 8);
-    const list2 = diverse.slice(4, 12).length >= 6 ? diverse.slice(4, 12) : [...diverse].reverse().slice(0, 8);
+    const withOrigs = diverse.filter((s) => s.originalsUrls && s.originalsUrls.length > 0);
+    const list2 = (withOrigs.length >= 6 ? withOrigs : diverse).slice(0, 8).reverse();
 
     const track1 = list1.map((s, i) => createHeroCardHtml(s, i, false)).join('');
-    const track2 = list2.map((s, i) => createHeroCardHtml(s, i, i % 2 === 0)).join('');
+    const track2 = list2.map((s, i) => createHeroCardHtml(s, i + 1, true)).join('');
 
     row1.innerHTML = `<div class="photo-marquee-track">${track1}</div><div class="photo-marquee-track" aria-hidden="true">${track1}</div>`;
     row2.innerHTML = `<div class="photo-marquee-track">${track2}</div><div class="photo-marquee-track" aria-hidden="true">${track2}</div>`;
@@ -417,7 +423,7 @@
     const pool = getDiverseSessions(getFullFeaturedSessions(), 12);
     strip.innerHTML = pool.map((s) => {
       const active = s.sessionId === activeStudioSessionId ? 'is-active' : '';
-      const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 96, 68);
+      const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 96, 70);
       return `
         <button type="button" class="event-pill-btn ${active}" data-studio-session="${escapeHtml(s.sessionId)}" role="tab" aria-selected="${active ? 'true' : 'false'}">
           <img class="event-pill-thumb" src="${escapeHtml(thumb)}" data-raw="${escapeHtml(s.originalsUrls[0] || s.compositeUrl)}" alt="" loading="lazy" onerror="window.__berkisahImgFallback(this)">
@@ -431,8 +437,8 @@
     const btn = document.getElementById('studio-video-toggle');
     if (!btn) return;
     btn.innerHTML = isPaused
-      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
-      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
   }
 
   function renderPoseThumbs(session) {
@@ -447,15 +453,15 @@
     const activeRaw = origs[activePoseIndex];
     origImg.dataset.raw = activeRaw;
     origImg.dataset.triedRaw = '0';
-    origImg.src = optImg(activeRaw, 720, 78);
+    origImg.src = optImg(activeRaw, 740, 80);
     origImg.onerror = function () { window.__berkisahImgFallback(origImg); };
-    if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} / ${origs.length}`;
+    if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} dari ${origs.length}`;
 
     bar.innerHTML = origs.slice(0, 5).map((u, idx) => `
       <button type="button" class="pose-thumb-btn ${idx === activePoseIndex ? 'is-active' : ''}" data-pose-idx="${idx}" aria-label="Lihat Pose ${idx + 1}">
-        <img src="${escapeHtml(optImg(u, 140, 68))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+        <img src="${escapeHtml(optImg(u, 140, 70))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
       </button>
-    `).join('') + `<span class="pose-count-label">${origs.length} Foto DSLR</span>`;
+    `).join('') + `<span class="pose-count-label">Canon DSLR</span>`;
   }
 
   function selectStudioSession(sessionId) {
@@ -465,26 +471,25 @@
     activeStudioSessionId = session.sessionId;
     activePoseIndex = 0;
 
-    // Highlight active pill
     document.querySelectorAll('[data-studio-session]').forEach((btn) => {
       const isAct = btn.dataset.studioSession === activeStudioSessionId;
       btn.classList.toggle('is-active', isAct);
       btn.setAttribute('aria-selected', String(isAct));
     });
 
-    // 01 Composite
+    // 1. Composite
     const compImg = document.getElementById('studio-composite-img');
     if (compImg && session.compositeUrl) {
       compImg.dataset.raw = session.compositeUrl;
       compImg.dataset.triedRaw = '0';
-      compImg.src = optImg(session.compositeUrl, 760, 78);
+      compImg.src = optImg(session.compositeUrl, 780, 80);
       compImg.onerror = function () { window.__berkisahImgFallback(compImg); };
     }
 
-    // 02 Live Photo Video
+    // 2. Live Photo Video
     const liveVid = document.getElementById('studio-live-video');
     if (liveVid && session.liveCompositeUrl) {
-      liveVid.poster = optImg(session.compositeUrl, 640, 72);
+      liveVid.poster = optImg(session.compositeUrl, 640, 74);
       if (liveVid.src !== session.liveCompositeUrl) {
         liveVid.src = session.liveCompositeUrl;
         liveVid.load();
@@ -494,26 +499,25 @@
       liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => syncVideoToggleIcon(true));
     }
 
-    // 03 Animated GIF
+    // 3. Animated GIF
     const gifImg = document.getElementById('studio-gif-img');
     if (gifImg && session.gifUrl) {
       gifImg.dataset.raw = session.gifUrl;
       gifImg.dataset.triedRaw = '0';
-      gifImg.src = optGif(session.gifUrl, 520);
+      gifImg.src = optGif(session.gifUrl, 540);
       gifImg.onerror = function () { window.__berkisahImgFallback(gifImg); };
     }
 
-    // 04 Original DSLR
+    // 4. Original DSLR
     renderPoseThumbs(session);
 
-    // Bottom Meta & WA CTA
     const titleEl = document.getElementById('studio-active-event');
     const dateEl = document.getElementById('studio-active-date');
     const waCta = document.getElementById('studio-wa-cta');
     if (titleEl) titleEl.textContent = session.eventName;
     if (dateEl) {
       const d = fmtShortDate(session.timestamp);
-      dateEl.textContent = `${d ? d + ' · ' : ''}Composite + Live Photo + GIF + ${session.originalsUrls.length} Original DSLR`;
+      dateEl.textContent = `${d ? d + ' · ' : ''}Composite, Live Photo, GIF & ${session.originalsUrls.length} Foto Original DSLR`;
     }
     if (waCta) {
       waCta.href = buildWaLink(
@@ -567,7 +571,6 @@
       });
     }
 
-    // Open fullscreen lightbox from studio cards
     const bindOpen = (elId, tab) => {
       const el = document.getElementById(elId);
       if (!el) return;
@@ -585,7 +588,6 @@
     bindOpen('studio-open-original', 'original');
     bindOpen('studio-open-all-modal', 'all');
 
-    // Mobile tabs inside Studio Stage
     const mobTabs = document.querySelectorAll('[data-mob-card]');
     mobTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
@@ -597,7 +599,6 @@
       });
     });
 
-    // Pause studio video when scrolled completely offscreen to save battery
     if ('IntersectionObserver' in window && liveVid) {
       const studioSection = document.getElementById('studio');
       if (studioSection) {
@@ -617,7 +618,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 3. Interactive Gallery Wall (#galeri)
+  // 3. Galeri Momen Pilihan (#galeri)
   // ------------------------------------------------------------------------
   function getFilteredGallerySessions() {
     return allSessions.filter((s) => {
@@ -670,28 +671,21 @@
       const dateStr = fmtShortDate(s.timestamp);
       const origCount = s.originalsUrls ? s.originalsUrls.length : 0;
       let mediaHtml = '';
-      let badgesHtml = '';
+      let indicatorHtml = '';
 
       if (galleryViewMode === 'live' && s.liveCompositeUrl) {
-        const poster = optImg(s.compositeUrl, 480, 72);
-        badgesHtml = '<span class="mini-media-tag mini-media-tag--live">● LIVE PHOTO</span>';
+        const poster = optImg(s.compositeUrl, 500, 75);
+        indicatorHtml = '<span class="card-quiet-indicator"><span class="mode-live-dot"></span>Live</span>';
         mediaHtml = `<video data-src="${escapeHtml(s.liveCompositeUrl)}" poster="${escapeHtml(poster)}" muted loop playsinline webkit-playsinline preload="none"></video>`;
       } else if (galleryViewMode === 'gif' && s.gifUrl) {
-        const gifSrc = optGif(s.gifUrl, 460);
-        badgesHtml = '<span class="mini-media-tag mini-media-tag--gif">↻ ANIMASI GIF</span>';
+        const gifSrc = optGif(s.gifUrl, 480);
         mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(s.gifUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
       } else if (galleryViewMode === 'original' && origCount > 0) {
         const rawOrig = s.originalsUrls[0];
-        const origSrc = optImg(rawOrig, 560, 75);
-        badgesHtml = `<span class="mini-media-tag">DSLR · ${origCount} POSE</span>`;
+        const origSrc = optImg(rawOrig, 580, 78);
         mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
       } else {
-        const compSrc = optImg(s.compositeUrl, 480, 75);
-        badgesHtml = `
-          ${s.liveCompositeUrl ? '<span class="mini-media-tag mini-media-tag--live">LIVE</span>' : ''}
-          ${s.gifUrl ? '<span class="mini-media-tag mini-media-tag--gif">GIF</span>' : ''}
-          ${origCount ? `<span class="mini-media-tag">${origCount} FOTO</span>` : ''}
-        `;
+        const compSrc = optImg(s.compositeUrl, 500, 78);
         mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(s.compositeUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
       }
 
@@ -700,9 +694,8 @@
       return `
         <article class="gallery-card" data-open-session="${escapeHtml(s.sessionId)}" data-open-tab="${openTab}" role="button" tabindex="0" aria-label="Buka sesi ${escapeHtml(s.eventName)}">
           <div class="gallery-card-media ${isWide ? 'is-wide' : ''}">
-            <div class="card-format-badges">${badgesHtml}</div>
+            ${indicatorHtml}
             ${mediaHtml}
-            <div class="card-hover-cta">Buka Semua 4 Hasil ↗</div>
           </div>
           <div class="gallery-card-info">
             <span class="gallery-card-title">${escapeHtml(s.eventName)}</span>
@@ -754,7 +747,6 @@
       });
     }
 
-    // Hero format quick-chips jump to Gallery in that exact format mode!
     document.querySelectorAll('[data-jump-mode]').forEach((chip) => {
       chip.addEventListener('click', () => {
         const mode = chip.dataset.jumpMode || 'composite';
@@ -764,7 +756,6 @@
       });
     });
 
-    // Global delegated click for any [data-open-session] card (Hero Marquee + Gallery Grid)
     document.addEventListener('click', (e) => {
       const card = e.target.closest('[data-open-session]');
       if (!card) return;
@@ -857,12 +848,11 @@
       return;
     }
 
-    // Default: 'all' — Complete 4-Output Overview!
     const poster = optImg(session.compositeUrl, 640, 75);
     body.innerHTML = `
       <div class="lb-all-grid">
         <div class="lb-panel">
-          <div class="lb-panel-label"><span>01 · Composite Frame</span><span>Cetak 4R / Strip</span></div>
+          <div class="lb-panel-label"><span>Composite Frame</span><span>Cetak &amp; Digital</span></div>
           <div class="lb-media-box">
             <img src="${escapeHtml(optImg(session.compositeUrl, 860, 80))}" data-raw="${escapeHtml(session.compositeUrl)}" alt="Composite" onerror="window.__berkisahImgFallback(this)">
           </div>
@@ -870,7 +860,7 @@
 
         ${session.liveCompositeUrl ? `
           <div class="lb-panel">
-            <div class="lb-panel-label"><span>02 · Live Photo Video</span><span>● Auto-Play MP4</span></div>
+            <div class="lb-panel-label"><span>Live Photo</span><span>Video Bergerak</span></div>
             <div class="lb-media-box">
               <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline controls></video>
             </div>
@@ -879,7 +869,7 @@
 
         ${session.gifUrl ? `
           <div class="lb-panel">
-            <div class="lb-panel-label"><span>03 · Animasi GIF</span><span>Loop Antar Pose</span></div>
+            <div class="lb-panel-label"><span>Animasi GIF</span><span>Rangkaian Pose</span></div>
             <div class="lb-media-box">
               <img src="${escapeHtml(optGif(session.gifUrl, 600))}" data-raw="${escapeHtml(session.gifUrl)}" alt="Animasi GIF" onerror="window.__berkisahImgFallback(this)">
             </div>
@@ -890,7 +880,7 @@
           <div class="lb-origs-strip">
             ${origs.map((u, idx) => `
               <div class="lb-panel">
-                <div class="lb-panel-label"><span>04 · Original DSLR (Pose ${idx + 1})</span><span>Godox Studio</span></div>
+                <div class="lb-panel-label"><span>Original DSLR · Pose ${idx + 1}</span><span>Godox Studio</span></div>
                 <div class="lb-media-box">
                   <img src="${escapeHtml(optImg(u, 640, 78))}" data-raw="${escapeHtml(u)}" alt="Original Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
                 </div>
@@ -1007,6 +997,5 @@
   initLightbox();
   initDrawer();
 
-  // Live fetch all 96+ sessions from Display database
   fetchLiveDisplaySessions();
 })();

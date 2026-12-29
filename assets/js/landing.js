@@ -409,20 +409,20 @@
 
     if (format === 'live') {
       mediaUrl = session.liveCompositeUrl;
-      const poster = optImg(session.compositeUrl, 400, 74);
+      const poster = optImg(session.compositeUrl, 520, 76);
       mediaHtml = `<video data-src="${escapeHtml(mediaUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>`;
     } else if (format === 'gif') {
       mediaUrl = session.gifUrl;
-      const gifSrc = optGif(mediaUrl, 460);
+      const gifSrc = optGif(mediaUrl, 520);
       mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else if (format === 'original') {
       const origs = session.originalsUrls || [];
       mediaUrl = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
-      const origSrc = optImg(mediaUrl, 520, 78);
+      const origSrc = optImg(mediaUrl, 600, 80);
       mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else {
       mediaUrl = session.compositeUrl;
-      const compSrc = optImg(mediaUrl, 400, 78);
+      const compSrc = optImg(mediaUrl, 520, 80);
       mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     }
 
@@ -1169,18 +1169,31 @@
       titleEl.textContent = title;
       formatEl.textContent = formatLabel;
 
+      const sourceImg = item.querySelector('img');
+      const sourceVid = item.querySelector('video');
       const oldVid = mediaBox.querySelector('video');
       if (oldVid) {
         try { oldVid.pause(); } catch (_) {}
       }
 
       if (format === 'live') {
-        const poster = optImg(posterUrl, 720, 76);
-        mediaBox.innerHTML = `<video src="${escapeHtml(mediaUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline></video>`;
-      } else if (format === 'gif') {
-        mediaBox.innerHTML = `<img src="${escapeHtml(optGif(mediaUrl, 720))}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" onerror="window.__berkisahImgFallback(this)">`;
+        const cachedPoster = (sourceVid && sourceVid.poster) || optImg(posterUrl, 520, 76);
+        const cachedVidSrc = (sourceVid && (sourceVid.currentSrc || sourceVid.src)) || mediaUrl;
+        const startTime = sourceVid && Number.isFinite(sourceVid.currentTime) ? sourceVid.currentTime : 0;
+        mediaBox.innerHTML = `
+          <img class="filmstrip-hover-poster" src="${escapeHtml(cachedPoster)}" alt="${escapeHtml(title)}">
+          <video src="${escapeHtml(cachedVidSrc)}" poster="${escapeHtml(cachedPoster)}" autoplay loop muted playsinline webkit-playsinline></video>
+        `;
+        const popupVid = mediaBox.querySelector('video');
+        if (popupVid && startTime > 0) {
+          popupVid.addEventListener('loadedmetadata', () => {
+            try { popupVid.currentTime = startTime; } catch (_) {}
+          }, { once: true });
+        }
       } else {
-        mediaBox.innerHTML = `<img src="${escapeHtml(optImg(mediaUrl, 900, 82))}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" onerror="window.__berkisahImgFallback(this)">`;
+        const fallbackSrc = format === 'gif' ? optGif(mediaUrl, 520) : optImg(mediaUrl, 560, 80);
+        const cachedImgSrc = (sourceImg && (sourceImg.currentSrc || sourceImg.src)) || fallbackSrc;
+        mediaBox.innerHTML = `<img src="${escapeHtml(cachedImgSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" onerror="window.__berkisahImgFallback(this)">`;
       }
 
       popup.classList.add('is-open');

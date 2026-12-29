@@ -364,8 +364,7 @@
 
   // ------------------------------------------------------------------------
   // 1. Hero Horizontal Editorial Photo Wall
-  //    Row 1: Consistent 2:3 Printed Composite Frames
-  //    Row 2: Consistent 6:5 Candid DSLR Studio Portraits
+  //    Randomized mix of Composite, Live Photo, GIF, and Original DSLR
   // ------------------------------------------------------------------------
   const ROTATION_CLASSES = [
     'hero-photo-card--rot-1',
@@ -374,26 +373,121 @@
     'hero-photo-card--rot-4'
   ];
 
-  function createHeroCardHtml(session, idx, useOriginal) {
-    const hasOrig = Boolean(session.originalsUrls && session.originalsUrls[0]);
-    const isOrig = useOriginal && hasOrig;
-    const rawUrl = isOrig ? session.originalsUrls[0] : session.compositeUrl;
-    const thumbUrl = optImg(rawUrl, isOrig ? 460 : 380, 76);
-    const cardClass = isOrig ? 'hero-photo-card--original' : 'hero-photo-card--composite';
+  const FORMAT_LABELS = {
+    composite: 'Composite',
+    live: 'Live Photo',
+    gif: 'GIF',
+    original: 'Original DSLR'
+  };
+
+  let heroVideoObserver = null;
+
+  function shuffleArray(list) {
+    const arr = [...list];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function resolveHeroFormat(session, preferredFormat) {
+    const hasOrig = Boolean(session.originalsUrls && session.originalsUrls.length > 0);
+    const hasLive = Boolean(session.liveCompositeUrl);
+    const hasGif = Boolean(session.gifUrl);
+
+    if (preferredFormat === 'live' && hasLive) return 'live';
+    if (preferredFormat === 'gif' && hasGif) return 'gif';
+    if (preferredFormat === 'original' && hasOrig) return 'original';
+    if (preferredFormat === 'composite') return 'composite';
+
+    const available = ['composite'];
+    if (hasLive) available.push('live');
+    if (hasGif) available.push('gif');
+    if (hasOrig) available.push('original');
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  function createHeroCardHtml(session, idx, preferredFormat) {
+    const format = resolveHeroFormat(session, preferredFormat);
+    const isLandscape = format === 'gif' || format === 'original';
+    const cardClass = isLandscape ? 'hero-photo-card--original' : 'hero-photo-card--composite';
     const rotClass = ROTATION_CLASSES[idx % ROTATION_CLASSES.length];
     const dateLabel = fmtShortDate(session.timestamp);
+    const metaLine = `${dateLabel ? dateLabel + ' · ' : ''}${FORMAT_LABELS[format]}`;
+
+    let mediaHtml = '';
+    if (format === 'live') {
+      const poster = optImg(session.compositeUrl, 380, 72);
+      mediaHtml = `<video data-src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>`;
+    } else if (format === 'gif') {
+      const gifSrc = optGif(session.gifUrl, 440);
+      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(session.gifUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+    } else if (format === 'original') {
+      const origs = session.originalsUrls || [];
+      const rawOrig = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
+      const origSrc = optImg(rawOrig, 460, 76);
+      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+    } else {
+      const compSrc = optImg(session.compositeUrl, 380, 76);
+      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+    }
 
     return `
-      <article class="hero-photo-card ${cardClass} ${rotClass}" data-open-session="${escapeHtml(session.sessionId)}" role="button" tabindex="0" aria-label="Lihat sesi ${escapeHtml(session.eventName)}">
-        <div class="hero-photo-media">
-          <img src="${escapeHtml(thumbUrl)}" data-raw="${escapeHtml(rawUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">
-        </div>
+      <article class="hero-photo-card ${cardClass} ${rotClass}" data-open-session="${escapeHtml(session.sessionId)}" data-open-tab="${format}" role="button" tabindex="0" aria-label="Lihat ${FORMAT_LABELS[format]} ${escapeHtml(session.eventName)}">
+        <div class="hero-photo-media">${mediaHtml}</div>
         <div class="hero-card-caption">
           <span class="hero-card-event">${escapeHtml(session.eventName)}</span>
-          <span class="hero-card-meta">${escapeHtml(dateLabel)}</span>
+          <span class="hero-card-meta">${escapeHtml(metaLine)}</span>
         </div>
       </article>
     `;
+  }
+
+  function setupHeroVideoPlayback() {
+    if (heroVideoObserver) {
+      heroVideoObserver.disconnect();
+      heroVideoObserver = null;
+    }
+    const videos = document.querySelectorAll('.hero-photo-wall video[data-src]');
+    if (!videos.length) return;
+
+    if (!('IntersectionObserver' in window)) {
+      videos.forEach((v) => {
+        if (!v.src && v.dataset.src) {
+          v.src = v.dataset.src;
+          v.load();
+        }
+        v.play().catch(() => {});
+      });
+      return;
+    }
+
+    heroVideoObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const vid = entry.target;
+        if (entry.isIntersecting) {
+          if (!vid.src && vid.dataset.src) {
+            vid.src = vid.dataset.src;
+            vid.load();
+          }
+          vid.play().catch(() => {});
+        } else if (!vid.paused) {
+          vid.pause();
+        }
+      });
+    }, { rootMargin: '160px', threshold: 0.05 });
+
+    videos.forEach((v) => heroVideoObserver.observe(v));
+  }
+
+  function buildRandomizedFormatCycle(count) {
+    const base = ['composite', 'live', 'gif', 'original'];
+    const seq = [];
+    while (seq.length < count) {
+      seq.push(...shuffleArray(base));
+    }
+    return seq.slice(0, count);
   }
 
   function renderHeroMarquee() {
@@ -401,16 +495,20 @@
     const row2 = document.getElementById('hero-marquee-2');
     if (!row1 || !row2) return;
 
-    const diverse = getDiverseSessions(allSessions, 16);
-    const list1 = diverse.slice(0, 8);
-    const withOrigs = diverse.filter((s) => s.originalsUrls && s.originalsUrls.length > 0);
-    const list2 = (withOrigs.length >= 6 ? withOrigs : diverse).slice(0, 8).reverse();
+    const pool = shuffleArray(getDiverseSessions(allSessions, 24));
+    const list1 = pool.slice(0, 10);
+    const list2 = pool.length >= 20 ? pool.slice(10, 20) : shuffleArray(pool).slice(0, 10);
 
-    const track1 = list1.map((s, i) => createHeroCardHtml(s, i, false)).join('');
-    const track2 = list2.map((s, i) => createHeroCardHtml(s, i + 1, true)).join('');
+    const formats1 = buildRandomizedFormatCycle(list1.length);
+    const formats2 = buildRandomizedFormatCycle(list2.length);
+
+    const track1 = list1.map((s, i) => createHeroCardHtml(s, i, formats1[i])).join('');
+    const track2 = list2.map((s, i) => createHeroCardHtml(s, i + 1, formats2[i])).join('');
 
     row1.innerHTML = `<div class="photo-marquee-track">${track1}</div><div class="photo-marquee-track" aria-hidden="true">${track1}</div>`;
     row2.innerHTML = `<div class="photo-marquee-track">${track2}</div><div class="photo-marquee-track" aria-hidden="true">${track2}</div>`;
+
+    setupHeroVideoPlayback();
   }
 
   // ------------------------------------------------------------------------

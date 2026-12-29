@@ -1,0 +1,22 @@
+{
+  "name": "Berkisah Photobooth",
+  "short_name": "Berkisah",
+  "description": "Jasa sewa photobooth DSLR & cetak instan dengan Composite Frame, Live Photo, Animasi GIF, dan QR softfile di Semarang, Jawa Tengah & Yogyakarta.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F2EA",
+  "theme_color": "#5C1A24",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./assets/logo_berkisah.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -414,16 +414,16 @@
     } else if (format === 'gif') {
       mediaUrl = session.gifUrl;
       const gifSrc = optGif(mediaUrl, 520);
-      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)} — Animasi GIF Berkisah Photobooth" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else if (format === 'original') {
       const origs = session.originalsUrls || [];
       mediaUrl = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
       const origSrc = optImg(mediaUrl, 600, 80);
-      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)} — Original DSLR Berkisah Photobooth" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else {
       mediaUrl = session.compositeUrl;
       const compSrc = optImg(mediaUrl, 520, 80);
-      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)} — Composite Frame Berkisah Photobooth" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     }
 
     return `
@@ -508,7 +508,7 @@
       const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 96, 70);
       return `
         <button type="button" class="event-pill-btn ${active}" data-studio-session="${escapeHtml(s.sessionId)}" role="tab" aria-selected="${active ? 'true' : 'false'}">
-          <img class="event-pill-thumb" src="${escapeHtml(thumb)}" data-raw="${escapeHtml(s.originalsUrls[0] || s.compositeUrl)}" alt="" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+          <img class="event-pill-thumb" src="${escapeHtml(thumb)}" data-raw="${escapeHtml(s.originalsUrls[0] || s.compositeUrl)}" alt="" aria-hidden="true" loading="lazy" onerror="window.__berkisahImgFallback(this)">
           <span class="event-pill-name">${escapeHtml(s.eventName)}</span>
         </button>
       `;
@@ -535,6 +535,7 @@
     const activeRaw = origs[activePoseIndex];
     origImg.dataset.raw = activeRaw;
     origImg.dataset.triedRaw = '0';
+    origImg.alt = `${session.eventName} — Original DSLR Pose ${activePoseIndex + 1} Berkisah Photobooth`;
     origImg.src = optImg(activeRaw, 740, 80);
     origImg.onerror = function () { window.__berkisahImgFallback(origImg); };
     if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} dari ${origs.length}`;
@@ -564,6 +565,7 @@
     if (compImg && session.compositeUrl) {
       compImg.dataset.raw = session.compositeUrl;
       compImg.dataset.triedRaw = '0';
+      compImg.alt = `${session.eventName} — Composite Frame Berkisah Photobooth`;
       compImg.src = optImg(session.compositeUrl, 780, 80);
       compImg.onerror = function () { window.__berkisahImgFallback(compImg); };
     }
@@ -586,6 +588,7 @@
     if (gifImg && session.gifUrl) {
       gifImg.dataset.raw = session.gifUrl;
       gifImg.dataset.triedRaw = '0';
+      gifImg.alt = `${session.eventName} — Animasi GIF Berkisah Photobooth`;
       gifImg.src = optGif(session.gifUrl, 540);
       gifImg.onerror = function () { window.__berkisahImgFallback(gifImg); };
     }
@@ -761,14 +764,14 @@
         mediaHtml = `<video data-src="${escapeHtml(s.liveCompositeUrl)}" poster="${escapeHtml(poster)}" muted loop playsinline webkit-playsinline preload="none"></video>`;
       } else if (galleryViewMode === 'gif' && s.gifUrl) {
         const gifSrc = optGif(s.gifUrl, 480);
-        mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(s.gifUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
+        mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(s.gifUrl)}" alt="${escapeHtml(s.eventName)} — Animasi GIF Berkisah Photobooth" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
       } else if (galleryViewMode === 'original' && origCount > 0) {
         const rawOrig = s.originalsUrls[0];
         const origSrc = optImg(rawOrig, 580, 78);
-        mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
+        mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(s.eventName)} — Original DSLR Berkisah Photobooth" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
       } else {
         const compSrc = optImg(s.compositeUrl, 500, 78);
-        mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(s.compositeUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
+        mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(s.compositeUrl)}" alt="${escapeHtml(s.eventName)} — Composite Frame Berkisah Photobooth" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
       }
 
       const openTab = galleryViewMode === 'composite' ? 'all' : galleryViewMode;

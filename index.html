@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://wsrv.nl" crossorigin>
   <link rel="preconnect" href="https://media.berkisah.my.id" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./assets/css/landing.css?v=7">
+  <link rel="stylesheet" href="./assets/css/landing.css?v=8">
 </head>
 <body>
   <!-- =====================================================================
@@ -28,7 +28,7 @@
   <header class="site-header" id="top">
     <div class="container nav-inner">
       <a href="#top" class="brand-mark" aria-label="Berkisah Photobooth">
-        <span class="brand-wordmark">berkisah.</span>
+        <img src="./assets/logo_berkisah.png" alt="Berkisah Photobooth" class="brand-logo-img">
       </a>
 
       <nav aria-label="Navigasi Utama">
@@ -65,7 +65,7 @@
     <div class="mobile-drawer-panel" role="dialog" aria-label="Menu Navigasi">
       <div>
         <div class="mobile-drawer-head">
-          <span class="brand-wordmark">berkisah.</span>
+          <img src="./assets/logo_berkisah.png" alt="Berkisah Photobooth" class="brand-logo-img">
           <button type="button" class="icon-circle-btn" id="mobile-menu-close" aria-label="Tutup Menu">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
@@ -88,42 +88,10 @@
 
   <main>
     <!-- ===================================================================
-         SECTION 1: PHOTO-FIRST HERO + REAL DISPLAY PHOTO SHOWCASE
+         SECTION 1: PHOTO-FIRST HERO (REAL DISPLAY PHOTO SHOWCASE)
          =================================================================== -->
     <section class="hero" aria-label="Showcase Foto Asli Berkisah Photobooth">
-      <div class="container hero-top">
-        <span class="eyebrow">
-          <span class="eyebrow-dot"></span>
-          <span>Portofolio Acara · Semarang, Jateng &amp; Jogja</span>
-        </span>
-
-        <h1 class="hero-brand-lockup">BERKISAH</h1>
-        <p class="hero-tagline">Cetak Tajam di Tangan, Hidup Bergerak di Ponsel.</p>
-
-        <div class="hero-format-chips" aria-label="4 Output Setiap Sesi">
-          <button type="button" class="hero-format-chip" data-jump-mode="composite">
-            <span>Composite Frame</span>
-          </button>
-          <button type="button" class="hero-format-chip" data-jump-mode="live">
-            <span class="chip-dot chip-dot--live"></span>
-            <span>Live Photo</span>
-          </button>
-          <button type="button" class="hero-format-chip" data-jump-mode="gif">
-            <span>Animasi GIF</span>
-          </button>
-          <button type="button" class="hero-format-chip" data-jump-mode="original">
-            <span>Original DSLR</span>
-          </button>
-        </div>
-
-        <div class="hero-ctas">
-          <a href="#studio" class="btn btn--primary">
-            Lihat 4 Hasil Sesi
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
-          </a>
-          <a href="./display.html" class="btn btn--secondary">Buka Full Display</a>
-        </div>
-      </div>
+      <h1 class="sr-only">Berkisah Photobooth — Showcase Hasil Foto, Live Photo, GIF &amp; DSLR</h1>
 
       <!-- 2-Row Real Photo Showcase pulled from Display -->
       <div class="hero-photo-wall" aria-label="Kolase Foto Acara Berkisah">

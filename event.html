@@ -52,12 +52,27 @@
 
     /* Header Styles */
     .event-hero {
-      padding: 60px 24px 40px;
+      padding: 40px 24px 36px;
       text-align: center;
       position: relative;
       z-index: 10;
       border-bottom: 1px solid var(--border-color);
       background: linear-gradient(to bottom, rgba(255,255,255,0.8), rgba(255,255,255,0));
+    }
+
+    .event-brand-logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      text-decoration: none;
+    }
+
+    .event-brand-logo {
+      height: clamp(32px, 5vw, 44px);
+      width: auto;
+      display: block;
+      object-fit: contain;
     }
 
     .brand-logo {
@@ -106,6 +121,10 @@
       gap: 28px;
     }
 
+    .session-grid.is-landscape-mode {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     /* Card Design */
     .session-card {
       background: var(--card-bg);
@@ -135,6 +154,42 @@
       aspect-ratio: 2/3;
       overflow: hidden;
       background-color: #f0e9df;
+    }
+
+    .image-wrapper.is-wide {
+      aspect-ratio: 6/5;
+    }
+
+    .session-card video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background-color: #f0e9df;
+    }
+
+    .card-live-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(37, 9, 14, 0.74);
+      color: #faf5ed;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .card-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #68b684;
     }
 
     
@@ -566,7 +621,10 @@
       }
 
       .event-hero {
-        padding: 28px 16px 22px;
+        padding: 22px 16px 20px;
+      }
+      .event-brand-logo-wrap {
+        margin-bottom: 12px;
       }
       .event-title {
         font-size: clamp(1.85rem, 7.5vw, 2.7rem);
@@ -574,14 +632,15 @@
       }
       .btn-download-all {
         max-width: 100%;
-        padding: 12px 22px;
+        padding: 13px 24px;
         font-size: 0.88rem;
       }
       .event-container {
         width: 100%;
         padding: 20px 14px;
       }
-      .session-grid {
+      .session-grid,
+      .session-grid.is-landscape-mode {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
         width: 100%;
@@ -688,6 +747,87 @@
       flex-wrap: wrap;
       font-size: 0.82rem;
       color: var(--text-muted);
+    }
+
+    .display-mode-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: #fdfbf7;
+      border: 1px solid rgba(100, 13, 13, 0.14);
+      box-shadow: 0 6px 18px -8px rgba(100, 13, 13, 0.12);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .display-mode-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .display-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #6c524e;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .display-mode-btn:hover {
+      background: rgba(100, 13, 13, 0.06);
+      color: var(--primary);
+    }
+
+    .display-mode-btn.is-active {
+      background: var(--primary);
+      color: #faf5ed;
+      font-weight: 600;
+      box-shadow: 0 4px 12px -4px rgba(100, 13, 13, 0.35);
+    }
+
+    @media (max-width: 640px) {
+      .display-mode-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        border-radius: 18px;
+        padding: 6px;
+        gap: 4px;
+      }
+
+      .display-mode-btn {
+        padding: 7px 12px;
+        font-size: 0.78rem;
+      }
+    }
+
+    .bottom-download-actions {
+      margin: 44px auto 12px;
+      padding-top: 28px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .bottom-download-hint {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      max-width: 440px;
+      line-height: 1.5;
     }
 
     .badge-tag {
@@ -1032,22 +1172,20 @@
   <div class="stars-container" id="stars"></div>
 
   <header class="event-hero">
-    <!-- <div class="brand-logo">berkisah.</div> -->
+    <a href="./" class="event-brand-logo-wrap" aria-label="Berkisah Photobooth">
+      <img src="./assets/logo_berkisah.png" alt="Berkisah Photobooth" class="event-brand-logo">
+    </a>
     <h1 class="event-title" id="event-title">Memuat Event...</h1>
     <div class="event-subtitle" id="event-subtitle">Koleksi memori terbaik Anda</div>
 
-    <!-- Download All Actions -->
     <div class="hero-actions" id="hero-actions">
-      <button class="btn-download-all" id="btnDownloadAll" onclick="openDownloadModal()">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span>DOWNLOAD SEMUA (.ZIP)</span>
-      </button>
+      <div class="display-mode-bar" role="tablist" aria-label="Kategori Format Foto">
+        <button type="button" class="display-mode-btn is-active" data-view-mode="composite" role="tab" aria-selected="true">Frame Composite</button>
+        <button type="button" class="display-mode-btn" data-view-mode="live" role="tab" aria-selected="false"><span class="card-live-dot"></span>Live Photo</button>
+        <button type="button" class="display-mode-btn" data-view-mode="gif" role="tab" aria-selected="false">Animasi GIF</button>
+        <button type="button" class="display-mode-btn" data-view-mode="original" role="tab" aria-selected="false">Original Photo</button>
+      </div>
       <div class="hero-actions-hint" id="heroActionsHint">
-        <span class="badge-tag">Template • Live Photo • GIF • Foto Original</span>
         <span class="session-count-text" id="sessionCountText">Menyiapkan data...</span>
       </div>
     </div>
@@ -1062,6 +1200,19 @@
     
     <div class="loader-container" id="loading-indicator" style="display: none;">
       <div class="spinner"></div>
+    </div>
+
+    <!-- Bottom Download All Actions -->
+    <div class="bottom-download-actions" id="bottom-download-actions" style="display: none;">
+      <button class="btn-download-all" id="btnDownloadAll" onclick="openDownloadModal()">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>DOWNLOAD SEMUA (.ZIP)</span>
+      </button>
+      <span class="bottom-download-hint">Unduh seluruh hasil Composite, Live Photo, Animasi GIF &amp; Original Photo dalam satu arsip .ZIP</span>
     </div>
   </main>
 
@@ -1209,12 +1360,17 @@
     let isLoading = false;
     let hasMore = true;
     let eventDataLoaded = false;
+    let activeViewMode = 'composite';
+    let liveVideoObserver = null;
+    const allLoadedSessions = [];
+    const loadedSessionsMap = new Map();
 
     // DOM Elements
     const grid = document.getElementById('session-grid');
     const titleEl = document.getElementById('event-title');
     const loadingEl = document.getElementById('loading-indicator');
     const anchorEl = document.getElementById('scroll-anchor');
+    const bottomDownloadEl = document.getElementById('bottom-download-actions');
 
     const fmtDate = (ts) => {
       return new Date(ts).toLocaleString('id-ID', { 
@@ -1223,16 +1379,34 @@
       });
     };
 
-    const optimizeImg = (url) => {
+    const optimizeImg = (url, width = 360) => {
       if (!url) return '';
       if (url.includes('wsrv.nl')) return url;
       try {
-        // Thumbnail sangat ringan untuk grid gallery agar cepat dimuat
-        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=300&output=webp&q=50&il=1`;
+        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&output=webp&q=68&il=1`;
       } catch (e) {
         return url;
       }
     };
+
+    const optimizeGifThumb = (url, width = 360) => {
+      if (!url) return '';
+      if (url.includes('wsrv.nl')) return url;
+      try {
+        return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width}&n=-1&output=webp&q=68`;
+      } catch (e) {
+        return url;
+      }
+    };
+
+    function dedupeOriginals(urls) {
+      const clean = (Array.isArray(urls) ? urls : []).map(cleanMediaUrl).filter(Boolean);
+      const unique = [...new Set(clean)];
+      if (unique.some((u) => /\/original_\d+\./i.test(u))) {
+        return unique.filter((u) => /\/original_\d+\./i.test(u));
+      }
+      return unique;
+    }
 
     const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
     const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
@@ -1372,6 +1546,129 @@
       }
     }
 
+    function matchesViewMode(session, mode) {
+      if (!session) return false;
+      if (mode === 'live') return Boolean(session.liveCompositeUrl);
+      if (mode === 'gif') return Boolean(session.gifUrl);
+      if (mode === 'original') return dedupeOriginals(session.originalsUrls).length > 0;
+      return Boolean(session.compositeUrl || session.gifUrl || (session.originalsUrls && session.originalsUrls[0]));
+    }
+
+    function buildSessionCard(session, mode) {
+      const card = document.createElement('a');
+      card.className = 'session-card';
+      card.href = 'javascript:void(0)';
+      card.onclick = (e) => {
+        e.preventDefault();
+        openModal(session.sessionId);
+      };
+
+      const isWide = mode === 'gif' || mode === 'original';
+      const fallbackSvg = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMGU5ZGYiLz48L3N2Zz4=';
+      let mediaHtml = '';
+
+      if (mode === 'live' && session.liveCompositeUrl) {
+        const posterUrl = optimizeImg(session.compositeUrl || '', 360);
+        mediaHtml = `
+          <span class="card-live-badge"><span class="card-live-dot"></span>Live</span>
+          <video data-src="${escapeAttr(session.liveCompositeUrl)}" ${posterUrl ? `poster="${escapeAttr(posterUrl)}"` : ''} muted loop playsinline webkit-playsinline preload="none"></video>
+        `;
+      } else if (mode === 'gif' && session.gifUrl) {
+        const gifThumb = optimizeGifThumb(session.gifUrl, 360);
+        mediaHtml = `<img src="${escapeAttr(gifThumb)}" data-raw-url="${escapeAttr(session.gifUrl)}" alt="Animasi GIF" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='${fallbackSvg}'; this.classList.add('loaded')">`;
+      } else if (mode === 'original') {
+        const origs = dedupeOriginals(session.originalsUrls);
+        const rawOrig = origs[0] || session.compositeUrl || '';
+        const origThumb = optimizeImg(rawOrig, 400);
+        mediaHtml = `<img src="${escapeAttr(origThumb)}" data-raw-url="${escapeAttr(rawOrig)}" alt="Original Photo" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='${fallbackSvg}'; this.classList.add('loaded')">`;
+      } else {
+        const originalImgUrl = session.compositeUrl || session.gifUrl || (session.originalsUrls && session.originalsUrls[0]) || '';
+        const imgUrl = optimizeImg(originalImgUrl, 360);
+        mediaHtml = `<img src="${escapeAttr(imgUrl)}" data-raw-url="${escapeAttr(originalImgUrl)}" alt="Photo Session" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='${fallbackSvg}'; this.classList.add('loaded')">`;
+      }
+
+      card.innerHTML = `
+        <div class="image-wrapper ${isWide ? 'is-wide' : ''}">
+          ${mediaHtml}
+          <div class="view-btn">Lihat Foto</div>
+        </div>
+        <div class="card-content">
+          <div class="session-date">${fmtDate(session.timestamp)}</div>
+          <div class="session-id">ID: ${escapeHtmlText(session.sessionId)}</div>
+        </div>
+      `;
+      return card;
+    }
+
+    function escapeHtmlText(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function setupEventVideoObserver() {
+      if (liveVideoObserver) {
+        liveVideoObserver.disconnect();
+        liveVideoObserver = null;
+      }
+      if (activeViewMode !== 'live' || !('IntersectionObserver' in window)) return;
+
+      const videos = grid.querySelectorAll('video[data-src]');
+      liveVideoObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          const vid = entry.target;
+          if (entry.isIntersecting) {
+            if (!vid.src && vid.dataset.src) {
+              vid.src = vid.dataset.src;
+              vid.load();
+            }
+            vid.play().catch(() => {});
+          } else if (!vid.paused) {
+            vid.pause();
+          }
+        });
+      }, { rootMargin: '160px', threshold: 0.1 });
+
+      videos.forEach((v) => liveVideoObserver.observe(v));
+    }
+
+    function rerenderGridForMode() {
+      if (liveVideoObserver) {
+        liveVideoObserver.disconnect();
+        liveVideoObserver = null;
+      }
+      const isWide = activeViewMode === 'gif' || activeViewMode === 'original';
+      grid.classList.toggle('is-landscape-mode', isWide);
+      grid.innerHTML = '';
+
+      const matching = allLoadedSessions.filter((s) => matchesViewMode(s, activeViewMode));
+      matching.forEach((session) => {
+        grid.appendChild(buildSessionCard(session, activeViewMode));
+      });
+      setupEventVideoObserver();
+
+      if (matching.length < 12 && hasMore && !isLoading) {
+        loadMore();
+      } else if (matching.length === 0 && !hasMore) {
+        grid.innerHTML = '<div class="empty-state">Belum ada foto untuk kategori ini.</div>';
+      }
+    }
+
+    document.querySelectorAll('.display-mode-btn[data-view-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.viewMode || 'composite';
+        if (nextMode === activeViewMode) return;
+        activeViewMode = nextMode;
+        document.querySelectorAll('.display-mode-btn[data-view-mode]').forEach((b) => {
+          const act = b === btn;
+          b.classList.toggle('is-active', act);
+          b.setAttribute('aria-selected', String(act));
+        });
+        rerenderGridForMode();
+      });
+    });
+
     async function loadMore() {
       if (isLoading || !hasMore) return;
       
@@ -1389,7 +1686,7 @@
         grid.insertAdjacentHTML('beforeend', skeletonHTML);
       }
 
-
+      let shouldContinueLoad = false;
       try {
         const payload = await fetchEventPageDirect(eventId, limit, offset, !eventDataLoaded);
 
@@ -1415,37 +1712,27 @@
         const sessions = payload.sessions || [];
 
         if (sessions.length > 0) {
+          if (bottomDownloadEl) bottomDownloadEl.style.display = 'flex';
+          let addedVisibleCount = 0;
           sessions.forEach(session => {
-            const card = document.createElement('a');
-            card.className = 'session-card';
-            card.href = 'javascript:void(0)';
-            card.onclick = (e) => {
-              e.preventDefault();
-              openModal(session.sessionId);
-            };
-            
-            // Prefer compositeUrl, fallback to gifUrl if no composite
-            const originalImgUrl = session.compositeUrl || session.gifUrl || '';
-            const imgUrl = optimizeImg(originalImgUrl);
-            
-            card.innerHTML = `
-              <div class="image-wrapper">
-                <img src="${imgUrl}" data-raw-url="${escapeAttr(originalImgUrl)}" alt="Photo Session" loading="lazy" onload="this.classList.add('loaded')" onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMGU5ZGYiLz48L3N2Zz4='; this.classList.add('loaded')">
-                <div class="view-btn">Lihat Foto</div>
-              </div>
-              <div class="card-content">
-                <div class="session-date">${fmtDate(session.timestamp)}</div>
-                <div class="session-id">ID: ${session.sessionId}</div>
-              </div>
-            `;
-            grid.appendChild(card);
+            if (!loadedSessionsMap.has(session.sessionId)) {
+              allLoadedSessions.push(session);
+            }
+            loadedSessionsMap.set(session.sessionId, session);
+            if (matchesViewMode(session, activeViewMode)) {
+              grid.appendChild(buildSessionCard(session, activeViewMode));
+              addedVisibleCount++;
+            }
           });
-          
+          setupEventVideoObserver();
+
           offset += sessions.length;
           hasMore = payload.hasMore;
+          if (addedVisibleCount === 0 && hasMore) shouldContinueLoad = true;
         } else if (offset === 0) {
           // No sessions at all
           grid.innerHTML = '<div class="empty-state">Belum ada foto untuk event ini.</div>';
+          if (bottomDownloadEl) bottomDownloadEl.style.display = 'none';
           hasMore = false;
         } else {
           // Reached the end
@@ -1458,10 +1745,12 @@
         if (offset === 0) {
           titleEl.textContent = 'Oops!';
           grid.innerHTML = `<div class="empty-state">Terjadi kesalahan: ${err.message}</div>`;
+          if (bottomDownloadEl) bottomDownloadEl.style.display = 'none';
         }
       } finally {
         isLoading = false;
         loadingEl.style.display = 'none';
+        if (shouldContinueLoad) loadMore();
       }
     }
 

@@ -1207,6 +1207,115 @@
     videos.forEach((v) => galleryVideoObserver.observe(v));
   }
 
+  // Spotify-style dominant frame color extraction for gallery cards
+  const frameThemeCache = new Map();
+  let sampleCanvas = null;
+  let sampleCtx = null;
+
+  function applyCardTheme(card, theme) {
+    if (!card || !theme) return;
+    card.style.setProperty('--card-bg', theme.bg);
+    card.style.setProperty('--card-fg', theme.fg);
+    card.style.setProperty('--card-muted', theme.muted);
+    card.style.setProperty('--card-border', theme.border);
+  }
+
+  function extractDominantFrameTheme(imgEl) {
+    const sw = 18;
+    const sh = 27;
+    if (!sampleCanvas) {
+      sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = sw;
+      sampleCanvas.height = sh;
+      sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    sampleCtx.clearRect(0, 0, sw, sh);
+    sampleCtx.drawImage(imgEl, 0, 0, sw, sh);
+    const data = sampleCtx.getImageData(0, 0, sw, sh).data;
+
+    // Prioritize the printed frame borders (outer ring & bottom caption bar)
+    const buckets = new Map();
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const i = (y * sw + x) * 4;
+        if (data[i + 3] < 200) continue;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const sat = max > 0 ? (max - min) / max : 0;
+        const isEdge = x <= 1 || x >= sw - 2 || y <= 2 || y >= sh - 5;
+        const weight = (isEdge ? 6 : 1) * (1 + sat * 1.6);
+
+        const qr = Math.min(15, r >> 4);
+        const qg = Math.min(15, g >> 4);
+        const qb = Math.min(15, b >> 4);
+        const key = (qr << 8) | (qg << 4) | qb;
+        const acc = buckets.get(key) || { w: 0, r: 0, g: 0, b: 0 };
+        acc.w += weight;
+        acc.r += r * weight;
+        acc.g += g * weight;
+        acc.b += b * weight;
+        buckets.set(key, acc);
+      }
+    }
+
+    let best = null;
+    buckets.forEach((b) => {
+      if (!best || b.w > best.w) best = b;
+    });
+    if (!best || !best.w) return null;
+
+    let r = Math.round(best.r / best.w);
+    let g = Math.round(best.g / best.w);
+    let b = Math.round(best.b / best.w);
+
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (lum > 238) {
+      // Softly warm pure-white frames so card still lifts gently off white backgrounds
+      r = Math.round(r * 0.94);
+      g = Math.round(g * 0.93);
+      b = Math.round(b * 0.91);
+    }
+
+    const isDark = (0.299 * r + 0.587 * g + 0.114 * b) < 152;
+    const shade = isDark ? 0.78 : 0.93;
+    const r2 = Math.max(0, Math.round(r * shade));
+    const g2 = Math.max(0, Math.round(g * shade));
+    const b2 = Math.max(0, Math.round(b * shade));
+
+    return {
+      bg: `linear-gradient(155deg, rgb(${r}, ${g}, ${b}) 0%, rgb(${r2}, ${g2}, ${b2}) 100%)`,
+      fg: isDark ? '#faf4eb' : '#141414',
+      muted: isDark ? 'rgba(250, 244, 235, 0.74)' : 'rgba(20, 20, 20, 0.62)',
+      border: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(10, 10, 10, 0.10)'
+    };
+  }
+
+  function hydrateGalleryCardColors() {
+    document.querySelectorAll('#showcase-grid .gallery-card[data-frame-url]').forEach((card) => {
+      const rawUrl = card.dataset.frameUrl;
+      if (!rawUrl) return;
+      if (frameThemeCache.has(rawUrl)) {
+        applyCardTheme(card, frameThemeCache.get(rawUrl));
+        return;
+      }
+      const probe = new Image();
+      probe.crossOrigin = 'anonymous';
+      probe.onload = () => {
+        try {
+          const theme = extractDominantFrameTheme(probe);
+          if (theme) {
+            frameThemeCache.set(rawUrl, theme);
+            if (card.isConnected) applyCardTheme(card, theme);
+          }
+        } catch (_) {}
+      };
+      probe.src = optImg(rawUrl, 64, 70);
+    });
+  }
+
   function renderGalleryGrid() {
     const grid = document.getElementById('showcase-grid');
     const loadMoreBtn = document.getElementById('btn-load-more');
@@ -1243,7 +1352,7 @@
       const openTab = galleryViewMode === 'composite' ? 'all' : galleryViewMode;
 
       return `
-        <article class="gallery-card" data-open-session="${escapeHtml(s.sessionId)}" data-open-tab="${openTab}" role="button" tabindex="0" aria-label="Buka sesi ${escapeHtml(s.eventName)}">
+        <article class="gallery-card" data-open-session="${escapeHtml(s.sessionId)}" data-open-tab="${openTab}" data-frame-url="${escapeHtml(s.compositeUrl)}" role="button" tabindex="0" aria-label="Buka sesi ${escapeHtml(s.eventName)}">
           <div class="gallery-card-media ${isWide ? 'is-wide' : ''}">
             ${indicatorHtml}
             ${mediaHtml}
@@ -1263,6 +1372,7 @@
     }
 
     setupGalleryVideoObserver();
+    hydrateGalleryCardColors();
   }
 
   function setGalleryViewMode(mode) {

@@ -1692,16 +1692,21 @@ html.dark .brand-logo-img {
   display: flex;
   flex-direction: column;
   border-radius: 18px;
-  border: 1px solid var(--border);
-  background: var(--background);
+  border: 1px solid var(--card-border, var(--border));
+  background: var(--card-bg, var(--background));
+  color: var(--card-fg, var(--foreground));
   padding: 8px 8px 12px;
   cursor: pointer;
-  transition: transform 0.25s var(--ease-fast), border-color 0.2s var(--ease-fast), box-shadow 0.25s var(--ease-fast);
+  transition:
+    transform 0.25s var(--ease-fast),
+    border-color 0.3s var(--ease-fast),
+    background 0.4s var(--ease-fast),
+    box-shadow 0.25s var(--ease-fast);
 }
 
 .gallery-card:hover {
   transform: translateY(-3px);
-  border-color: var(--muted-foreground);
+  border-color: var(--card-border, var(--muted-foreground));
   box-shadow: var(--shadow-sm);
 }
 
@@ -1711,7 +1716,7 @@ html.dark .brand-logo-img {
   aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
-  background: var(--muted);
+  background: rgba(128, 128, 128, 0.08);
 }
 
 .gallery-card-media.is-wide {
@@ -1759,7 +1764,7 @@ html.dark .brand-logo-img {
 .gallery-card-title {
   font-size: 13px;
   font-weight: 500;
-  color: var(--foreground);
+  color: var(--card-fg, var(--foreground));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1768,7 +1773,7 @@ html.dark .brand-logo-img {
 .gallery-card-date {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--muted-foreground);
+  color: var(--card-muted, var(--muted-foreground));
   flex-shrink: 0;
 }
 

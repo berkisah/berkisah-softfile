@@ -1,6 +1,5 @@
 /* ==========================================================================
-   Berkisah Photobooth — Live Display Photo Showcase & 4-Output Studio JS
-   Pulls real sessions from Berkisah Display (Supabase + Cloudflare R2)
+   Berkisah Photobooth . Editorial Portfolio & Display Sync Script
    ========================================================================== */
 
 (function () {
@@ -48,19 +47,16 @@
   function optImg(url, width, quality) {
     if (!url) return '';
     if (url.includes('wsrv.nl')) return url;
-    const w = width || 480;
-    const q = quality || 74;
-    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&output=webp&q=${q}&il=1`;
+    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width || 560}&output=webp&q=${quality || 78}&il=1`;
   }
 
   function optGif(url, width) {
     if (!url) return '';
     if (url.includes('wsrv.nl')) return url;
-    const w = width || 480;
-    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&n=-1&output=webp&q=70`;
+    return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${width || 520}&n=-1&output=webp&q=72`;
   }
 
-  function fmtShortDate(ts) {
+  function fmtDate(ts) {
     if (!ts) return '';
     try {
       return new Date(Number(ts)).toLocaleDateString('id-ID', {
@@ -73,7 +69,7 @@
     }
   }
 
-  function classifyEvent(eventName) {
+  function classifyCategory(eventName) {
     const name = String(eventName || '').toLowerCase();
     if (/wedding|engagement|lamaran|nikah|resepsi/.test(name)) return 'wedding';
     if (/bank|bjb|\bpt\b|employee|gathering|puskesmas|imunisasi|vintech|jambore|hippocratic|dokter|unimus|akpelni|\bpip\b|seminar|expo/.test(name)) {
@@ -82,8 +78,7 @@
     return 'party';
   }
 
-  // Fallback handler for any wsrv.nl image -> raw Cloudflare R2 URL
-  window.__berkisahImgFallback = function (imgEl) {
+  window.__berkisahFallback = function (imgEl) {
     const raw = imgEl && imgEl.dataset ? imgEl.dataset.raw : '';
     if (raw && imgEl.dataset.triedRaw !== '1') {
       imgEl.dataset.triedRaw = '1';
@@ -91,9 +86,7 @@
     }
   };
 
-  // ------------------------------------------------------------------------
-  // Instant Seed from Real Display Sessions (0ms first render, auto-updated)
-  // ------------------------------------------------------------------------
+  // Curated initial seed from Berkisah Display (renders immediately, then syncs live)
   const INITIAL_SESSIONS = [
     {
       sessionId: '20261228_150853_7808_113',
@@ -237,34 +230,30 @@
       ]
     },
     {
-      sessionId: '20261219_121635_7026',
-      eventName: 'The Wedding of Chika & Aldo',
-      timestamp: 1797657451852,
-      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/final_composite.jpg',
-      gifUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/animation.gif',
-      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/live_composite.mp4',
+      sessionId: '20261211_191354_9668',
+      eventName: "Dian's Sweet 17",
+      timestamp: 1796991267000,
+      compositeUrl: 'https://media.berkisah.my.id/events/2026-12-11/20261211_191354_9668/final_composite.jpg',
+      gifUrl: 'https://media.berkisah.my.id/events/2026-12-11/20261211_191354_9668/animation.gif',
+      liveCompositeUrl: 'https://media.berkisah.my.id/events/2026-12-11/20261211_191354_9668/live_composite.mp4',
       originalsUrls: [
-        'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/original_1.jpg',
-        'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/original_2.jpg',
-        'https://media.berkisah.my.id/events/2026-12-19/20261219_121635_7026/original_3.jpg'
+        'https://media.berkisah.my.id/events/2026-12-11/20261211_191354_9668/original_1.jpg',
+        'https://media.berkisah.my.id/events/2026-12-11/20261211_191354_9668/original_2.jpg',
+        'https://media.berkisah.my.id/events/2026-12-11/20261211_191354_9668/original_3.jpg'
       ]
     }
   ];
 
   let allSessions = [...INITIAL_SESSIONS];
   let sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
-  let activeStudioSessionId = INITIAL_SESSIONS[0].sessionId;
+
+  let spotlightPool = [];
+  let spotlightIndex = 0;
   let activePoseIndex = 0;
 
-  // Gallery state
-  let galleryViewMode = 'composite'; // 'composite' | 'live' | 'gif' | 'original'
-  let galleryCategory = 'all'; // 'all' | 'wedding' | 'corporate' | 'party'
-  let galleryVisibleLimit = 12;
-  let galleryVideoObserver = null;
-
-  // Lightbox state
-  let lightboxSessionId = '';
-  let lightboxTab = 'all';
+  let activeCategory = 'all';
+  let modalSessionId = '';
+  let modalTab = 'all';
 
   function mapDisplayRow(row) {
     const matchData = row.match_data && typeof row.match_data === 'object' ? row.match_data : {};
@@ -273,518 +262,355 @@
       : typeof row.liveCompositeUrl === 'string' && /^https?:\/\//i.test(row.liveCompositeUrl.trim())
         ? cleanMediaUrl(row.liveCompositeUrl.trim())
         : '';
-    const originals = dedupeOriginals(Array.isArray(row.originals_urls) ? row.originals_urls : row.originalsUrls);
     return {
       sessionId: String(row.session_id || row.sessionId || '').trim(),
-      eventName: String(row.event_name || row.eventName || 'Berkisah Showcase').trim(),
+      eventName: String(row.event_name || row.eventName || 'Berkisah Event').trim(),
       timestamp: Number(row.timestamp_ms || row.timestamp) || Date.now(),
       compositeUrl: cleanMediaUrl(row.composite_url || row.compositeUrl || ''),
       gifUrl: cleanMediaUrl(row.gif_url || row.gifUrl || ''),
       liveCompositeUrl: liveUrl,
-      originalsUrls: originals
+      originalsUrls: dedupeOriginals(Array.isArray(row.originals_urls) ? row.originals_urls : row.originalsUrls)
     };
   }
 
-  async function fetchLiveDisplaySessions() {
+  function getUniqueEventSessions(list, maxCount) {
+    const seen = new Set();
+    const result = [];
+    for (const item of list) {
+      if (seen.has(item.eventName)) continue;
+      seen.add(item.eventName);
+      result.push(item);
+      if (maxCount && result.length >= maxCount) return result;
+    }
+    for (const item of list) {
+      if (!result.includes(item)) result.push(item);
+      if (maxCount && result.length >= maxCount) break;
+    }
+    return result;
+  }
+
+  function rebuildSpotlightPool() {
+    const full = allSessions.filter(
+      (s) => s.compositeUrl && s.liveCompositeUrl && s.gifUrl && s.originalsUrls && s.originalsUrls.length > 0
+    );
+    spotlightPool = getUniqueEventSessions(full.length ? full : allSessions, 16);
+    if (spotlightIndex >= spotlightPool.length) spotlightIndex = 0;
+  }
+
+  async function syncFromDisplay() {
     try {
       const res = await fetch(
         `${SUPABASE_REST_URL}/display_sessions?select=session_id,event_name,timestamp_ms,composite_url,originals_urls,gif_url,match_data&order=timestamp_ms.desc&limit=100`,
         {
           headers: {
             apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            Prefer: 'count=exact'
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`
           }
         }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const contentRange = res.headers.get('content-range') || '';
-      const totalMatch = contentRange.match(/\/(\d+)$/);
       const rows = await res.json();
       const mapped = (Array.isArray(rows) ? rows : []).map(mapDisplayRow).filter((s) => s.sessionId && s.compositeUrl);
       if (mapped.length > 0) {
-        applyNewSessions(mapped, totalMatch ? Number(totalMatch[1]) : mapped.length);
+        applySessions(mapped);
         return;
       }
     } catch (_) {
       try {
-        const r2Res = await fetch(`https://media.berkisah.my.id/display-sessions/index.json?t=${Math.floor(Date.now() / 60000)}`);
-        if (!r2Res.ok) return;
-        const arr = await r2Res.json();
+        const r2 = await fetch(`https://media.berkisah.my.id/display-sessions/index.json?t=${Math.floor(Date.now() / 60000)}`);
+        if (!r2.ok) return;
+        const arr = await r2.json();
         const mapped = (Array.isArray(arr) ? arr : [])
           .map(mapDisplayRow)
           .filter((s) => s.sessionId && s.compositeUrl)
           .sort((a, b) => b.timestamp - a.timestamp);
-        if (mapped.length > 0) {
-          applyNewSessions(mapped, mapped.length);
-        }
+        if (mapped.length > 0) applySessions(mapped);
       } catch (__) {}
     }
   }
 
-  function applyNewSessions(sessions, totalCount) {
-    const prevFirstId = allSessions[0] ? allSessions[0].sessionId : '';
-    allSessions = sessions;
+  function applySessions(nextSessions) {
+    const prevTopId = allSessions[0] ? allSessions[0].sessionId : '';
+    allSessions = nextSessions;
     sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
+    rebuildSpotlightPool();
 
-    const navCount = document.getElementById('nav-session-count');
-    const totalEl = document.getElementById('total-display-count');
-    if (navCount) navCount.textContent = `${totalCount}+ Momen Asli`;
-    if (totalEl) totalEl.textContent = String(totalCount);
-
-    // Refresh UI if new newest session exists or expand gallery & studio selector
-    renderStudioEventStrip();
-    if (!sessionsById.has(activeStudioSessionId) || prevFirstId !== allSessions[0].sessionId) {
-      const fullFeatured = getFullFeaturedSessions();
-      if (fullFeatured[0]) {
-        selectStudioSession(fullFeatured[0].sessionId);
-      }
+    if (prevTopId !== allSessions[0].sessionId) {
+      spotlightIndex = 0;
+      renderHeroSpread();
+      renderSpotlight();
     }
-    renderHeroMarquee();
-    renderGalleryGrid();
-  }
-
-  function getFullFeaturedSessions() {
-    return allSessions.filter(
-      (s) => s.compositeUrl && s.liveCompositeUrl && s.gifUrl && s.originalsUrls && s.originalsUrls.length > 0
-    );
-  }
-
-  function getDiverseSessions(list, maxItems) {
-    const seen = new Set();
-    const out = [];
-    for (const s of list) {
-      if (seen.has(s.eventName)) continue;
-      seen.add(s.eventName);
-      out.push(s);
-      if (out.length >= maxItems) return out;
-    }
-    for (const s of list) {
-      if (!out.includes(s)) out.push(s);
-      if (out.length >= maxItems) break;
-    }
-    return out;
+    renderGallery();
   }
 
   // ------------------------------------------------------------------------
-  // 1. Hero Real Photo Marquee
+  // Hero Editorial 3-Photo Spread
   // ------------------------------------------------------------------------
-  function createHeroCardHtml(session, idx, useOriginal) {
-    const isOrig = useOriginal && session.originalsUrls && session.originalsUrls[0];
-    const rawUrl = isOrig ? session.originalsUrls[0] : session.compositeUrl;
-    const thumbUrl = optImg(rawUrl, isOrig ? 420 : 340, 72);
-    const cardClass = isOrig ? 'hero-photo-card--original' : 'hero-photo-card--composite';
-    const tiltClass = idx % 2 === 0 ? 'hero-photo-card--tilt-l' : 'hero-photo-card--tilt-r';
-    const badgeText = isOrig ? 'ORIGINAL DSLR' : session.liveCompositeUrl ? 'FRAME + LIVE' : 'COMPOSITE';
-
-    return `
-      <article class="hero-photo-card ${cardClass} ${tiltClass}" data-open-session="${escapeHtml(session.sessionId)}" role="button" tabindex="0" aria-label="Lihat foto ${escapeHtml(session.eventName)}">
-        <div class="hero-photo-media">
-          <span class="hero-card-badge">${badgeText}</span>
-          <img src="${escapeHtml(thumbUrl)}" data-raw="${escapeHtml(rawUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 5 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">
-        </div>
-        <div class="hero-card-caption">
-          <span class="hero-card-event">${escapeHtml(session.eventName)}</span>
-          <span class="hero-card-open">4 Hasil ↗</span>
-        </div>
-      </article>
-    `;
+  function setImgWithFallback(imgEl, rawUrl, width, quality) {
+    if (!imgEl || !rawUrl) return;
+    imgEl.dataset.raw = rawUrl;
+    imgEl.dataset.triedRaw = '0';
+    imgEl.src = optImg(rawUrl, width, quality);
+    imgEl.onerror = function () { window.__berkisahFallback(imgEl); };
   }
 
-  function renderHeroMarquee() {
-    const row1 = document.getElementById('hero-marquee-1');
-    const row2 = document.getElementById('hero-marquee-2');
-    if (!row1 || !row2) return;
+  function renderHeroSpread() {
+    const unique = getUniqueEventSessions(allSessions, 4);
+    const sMain = unique[0] || allSessions[0];
+    const sTop = unique[1] || sMain;
+    const sBottom = unique[2] || sMain;
+    if (!sMain) return;
 
-    const diverse = getDiverseSessions(allSessions, 16);
-    const list1 = diverse.slice(0, 8);
-    const list2 = diverse.slice(4, 12).length >= 6 ? diverse.slice(4, 12) : [...diverse].reverse().slice(0, 8);
+    const mainImg = document.getElementById('hero-img-main');
+    const topImg = document.getElementById('hero-img-top');
+    const bottomImg = document.getElementById('hero-img-bottom');
 
-    const track1 = list1.map((s, i) => createHeroCardHtml(s, i, false)).join('');
-    const track2 = list2.map((s, i) => createHeroCardHtml(s, i, i % 2 === 0)).join('');
+    setImgWithFallback(mainImg, sMain.compositeUrl, 760, 80);
+    setImgWithFallback(topImg, (sTop.originalsUrls && sTop.originalsUrls[0]) || sTop.compositeUrl, 640, 78);
+    setImgWithFallback(bottomImg, (sBottom.originalsUrls && sBottom.originalsUrls[0]) || sBottom.compositeUrl, 640, 78);
 
-    row1.innerHTML = `<div class="photo-marquee-track">${track1}</div><div class="photo-marquee-track" aria-hidden="true">${track1}</div>`;
-    row2.innerHTML = `<div class="photo-marquee-track">${track2}</div><div class="photo-marquee-track" aria-hidden="true">${track2}</div>`;
+    const cardMain = document.getElementById('hero-card-main');
+    const cardTop = document.getElementById('hero-card-top');
+    const cardBottom = document.getElementById('hero-card-bottom');
+
+    if (cardMain) cardMain.dataset.sessionId = sMain.sessionId;
+    if (cardTop) cardTop.dataset.sessionId = sTop.sessionId;
+    if (cardBottom) cardBottom.dataset.sessionId = sBottom.sessionId;
+
+    const caption = document.getElementById('hero-spread-caption');
+    if (caption) caption.textContent = `${sMain.eventName} & acara lainnya`;
+  }
+
+  function initHeroInteractions() {
+    ['hero-card-main', 'hero-card-top', 'hero-card-bottom'].forEach((id, idx) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const tab = idx === 0 ? 'all' : 'original';
+      el.addEventListener('click', () => {
+        if (el.dataset.sessionId) openModal(el.dataset.sessionId, tab);
+      });
+      el.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && el.dataset.sessionId) {
+          e.preventDefault();
+          openModal(el.dataset.sessionId, tab);
+        }
+      });
+    });
   }
 
   // ------------------------------------------------------------------------
-  // 2. Interactive 4-Output Studio Stage
+  // Interactive Session Spotlight (4 Formats)
   // ------------------------------------------------------------------------
-  function renderStudioEventStrip() {
-    const strip = document.getElementById('studio-event-strip');
-    if (!strip) return;
-
-    const pool = getDiverseSessions(getFullFeaturedSessions(), 12);
-    strip.innerHTML = pool.map((s) => {
-      const active = s.sessionId === activeStudioSessionId ? 'is-active' : '';
-      const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 96, 68);
-      return `
-        <button type="button" class="event-pill-btn ${active}" data-studio-session="${escapeHtml(s.sessionId)}" role="tab" aria-selected="${active ? 'true' : 'false'}">
-          <img class="event-pill-thumb" src="${escapeHtml(thumb)}" data-raw="${escapeHtml(s.originalsUrls[0] || s.compositeUrl)}" alt="" loading="lazy" onerror="window.__berkisahImgFallback(this)">
-          <span class="event-pill-name">${escapeHtml(s.eventName)}</span>
-        </button>
-      `;
-    }).join('');
-  }
-
-  function syncVideoToggleIcon(isPaused) {
-    const btn = document.getElementById('studio-video-toggle');
+  function syncToggleIcon(paused) {
+    const btn = document.getElementById('spot-video-toggle');
     if (!btn) return;
-    btn.innerHTML = isPaused
-      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
-      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+    btn.innerHTML = paused
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
   }
 
-  function renderPoseThumbs(session) {
-    const bar = document.getElementById('studio-pose-thumbs');
-    const origImg = document.getElementById('studio-orig-img');
-    const origBadge = document.getElementById('studio-orig-badge');
-    if (!bar || !origImg) return;
+  function renderSpotlightOriginal(session) {
+    const origImg = document.getElementById('spot-orig-img');
+    const poseNav = document.getElementById('spot-pose-nav');
+    if (!origImg || !poseNav) return;
 
     const origs = session.originalsUrls && session.originalsUrls.length ? session.originalsUrls : [session.compositeUrl];
     if (activePoseIndex >= origs.length) activePoseIndex = 0;
 
-    const activeRaw = origs[activePoseIndex];
-    origImg.dataset.raw = activeRaw;
-    origImg.dataset.triedRaw = '0';
-    origImg.src = optImg(activeRaw, 720, 78);
-    origImg.onerror = function () { window.__berkisahImgFallback(origImg); };
-    if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} / ${origs.length}`;
+    setImgWithFallback(origImg, origs[activePoseIndex], 720, 80);
 
-    bar.innerHTML = origs.slice(0, 5).map((u, idx) => `
-      <button type="button" class="pose-thumb-btn ${idx === activePoseIndex ? 'is-active' : ''}" data-pose-idx="${idx}" aria-label="Lihat Pose ${idx + 1}">
-        <img src="${escapeHtml(optImg(u, 140, 68))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+    poseNav.innerHTML = origs.slice(0, 4).map((_, idx) => `
+      <button type="button" class="pose-link ${idx === activePoseIndex ? 'is-active' : ''}" data-pose="${idx}">
+        Pose ${idx + 1}
       </button>
-    `).join('') + `<span class="pose-count-label">${origs.length} Foto DSLR</span>`;
+    `).join('');
   }
 
-  function selectStudioSession(sessionId) {
-    const session = sessionsById.get(sessionId) || allSessions[0];
+  function renderSpotlight() {
+    const session = spotlightPool[spotlightIndex] || allSessions[0];
     if (!session) return;
 
-    activeStudioSessionId = session.sessionId;
     activePoseIndex = 0;
 
-    // Highlight active pill
-    document.querySelectorAll('[data-studio-session]').forEach((btn) => {
-      const isAct = btn.dataset.studioSession === activeStudioSessionId;
-      btn.classList.toggle('is-active', isAct);
-      btn.setAttribute('aria-selected', String(isAct));
-    });
+    const titleEl = document.getElementById('spotlight-event-title');
+    if (titleEl) titleEl.textContent = session.eventName;
 
-    // 01 Composite
-    const compImg = document.getElementById('studio-composite-img');
-    if (compImg && session.compositeUrl) {
-      compImg.dataset.raw = session.compositeUrl;
-      compImg.dataset.triedRaw = '0';
-      compImg.src = optImg(session.compositeUrl, 760, 78);
-      compImg.onerror = function () { window.__berkisahImgFallback(compImg); };
-    }
+    // 1. Composite
+    setImgWithFallback(document.getElementById('spot-composite-img'), session.compositeUrl, 780, 80);
 
-    // 02 Live Photo Video
-    const liveVid = document.getElementById('studio-live-video');
-    if (liveVid && session.liveCompositeUrl) {
-      liveVid.poster = optImg(session.compositeUrl, 640, 72);
-      if (liveVid.src !== session.liveCompositeUrl) {
-        liveVid.src = session.liveCompositeUrl;
-        liveVid.load();
+    // 2. Live Photo
+    const liveVideo = document.getElementById('spot-live-video');
+    if (liveVideo && session.liveCompositeUrl) {
+      liveVideo.poster = optImg(session.compositeUrl, 640, 74);
+      if (liveVideo.src !== session.liveCompositeUrl) {
+        liveVideo.src = session.liveCompositeUrl;
+        liveVideo.load();
       }
-      liveVid.muted = true;
-      liveVid.playsInline = true;
-      liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => syncVideoToggleIcon(true));
+      liveVideo.muted = true;
+      liveVideo.playsInline = true;
+      liveVideo.play().then(() => syncToggleIcon(false)).catch(() => syncToggleIcon(true));
     }
 
-    // 03 Animated GIF
-    const gifImg = document.getElementById('studio-gif-img');
+    // 3. GIF
+    const gifImg = document.getElementById('spot-gif-img');
     if (gifImg && session.gifUrl) {
       gifImg.dataset.raw = session.gifUrl;
       gifImg.dataset.triedRaw = '0';
-      gifImg.src = optGif(session.gifUrl, 520);
-      gifImg.onerror = function () { window.__berkisahImgFallback(gifImg); };
+      gifImg.src = optGif(session.gifUrl, 540);
+      gifImg.onerror = function () { window.__berkisahFallback(gifImg); };
     }
 
-    // 04 Original DSLR
-    renderPoseThumbs(session);
-
-    // Bottom Meta & WA CTA
-    const titleEl = document.getElementById('studio-active-event');
-    const dateEl = document.getElementById('studio-active-date');
-    const waCta = document.getElementById('studio-wa-cta');
-    if (titleEl) titleEl.textContent = session.eventName;
-    if (dateEl) {
-      const d = fmtShortDate(session.timestamp);
-      dateEl.textContent = `${d ? d + ' · ' : ''}Composite + Live Photo + GIF + ${session.originalsUrls.length} Original DSLR`;
-    }
-    if (waCta) {
-      waCta.href = buildWaLink(
-        `Halo Berkisah Photobooth, saya suka hasil foto & Live Photo seperti di acara "${session.eventName}". Boleh minta info paket untuk acara saya?`
-      );
-    }
+    // 4. Original
+    renderSpotlightOriginal(session);
   }
 
-  function initStudioControls() {
-    const strip = document.getElementById('studio-event-strip');
-    if (strip) {
-      strip.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-studio-session]');
+  function initSpotlight() {
+    const nextBtn = document.getElementById('btn-next-session');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        if (!spotlightPool.length) return;
+        spotlightIndex = (spotlightIndex + 1) % spotlightPool.length;
+        renderSpotlight();
+      });
+    }
+
+    const poseNav = document.getElementById('spot-pose-nav');
+    if (poseNav) {
+      poseNav.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pose]');
         if (!btn) return;
-        selectStudioSession(btn.dataset.studioSession);
+        activePoseIndex = Number(btn.dataset.pose) || 0;
+        const session = spotlightPool[spotlightIndex] || allSessions[0];
+        if (session) renderSpotlightOriginal(session);
       });
     }
 
-    const poseBar = document.getElementById('studio-pose-thumbs');
-    if (poseBar) {
-      poseBar.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-pose-idx]');
-        if (!btn) return;
-        activePoseIndex = Number(btn.dataset.poseIdx) || 0;
-        const session = sessionsById.get(activeStudioSessionId);
-        if (session) renderPoseThumbs(session);
-      });
-    }
-
-    const shuffleBtn = document.getElementById('btn-shuffle-session');
-    if (shuffleBtn) {
-      shuffleBtn.addEventListener('click', () => {
-        const pool = getFullFeaturedSessions().filter((s) => s.sessionId !== activeStudioSessionId);
-        if (!pool.length) return;
-        const pick = pool[Math.floor(Math.random() * pool.length)];
-        selectStudioSession(pick.sessionId);
-      });
-    }
-
-    const toggleBtn = document.getElementById('studio-video-toggle');
-    const liveVid = document.getElementById('studio-live-video');
-    if (toggleBtn && liveVid) {
+    const toggleBtn = document.getElementById('spot-video-toggle');
+    const liveVideo = document.getElementById('spot-live-video');
+    if (toggleBtn && liveVideo) {
       toggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (liveVid.paused) {
-          liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => {});
+        if (liveVideo.paused) {
+          liveVideo.play().then(() => syncToggleIcon(false)).catch(() => {});
         } else {
-          liveVid.pause();
-          syncVideoToggleIcon(true);
+          liveVideo.pause();
+          syncToggleIcon(true);
         }
       });
     }
 
-    // Open fullscreen lightbox from studio cards
-    const bindOpen = (elId, tab) => {
-      const el = document.getElementById(elId);
+    const bindSpotModal = (id, tab) => {
+      const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('click', () => openLightbox(activeStudioSessionId, tab));
+      const trigger = () => {
+        const current = spotlightPool[spotlightIndex] || allSessions[0];
+        if (current) openModal(current.sessionId, tab);
+      };
+      el.addEventListener('click', trigger);
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          openLightbox(activeStudioSessionId, tab);
+          trigger();
         }
       });
     };
-    bindOpen('studio-open-composite', 'composite');
-    bindOpen('studio-open-live', 'live');
-    bindOpen('studio-open-gif', 'gif');
-    bindOpen('studio-open-original', 'original');
-    bindOpen('studio-open-all-modal', 'all');
 
-    // Mobile tabs inside Studio Stage
-    const mobTabs = document.querySelectorAll('[data-mob-card]');
-    mobTabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const kind = tab.dataset.mobCard || 'all';
-        mobTabs.forEach((t) => t.classList.toggle('is-active', t === tab));
-        document.querySelectorAll('.output-card[data-card-kind]').forEach((card) => {
-          card.classList.toggle('is-mob-hidden', kind !== 'all' && card.dataset.cardKind !== kind);
-        });
-      });
-    });
+    bindSpotModal('spot-open-composite', 'composite');
+    bindSpotModal('spot-open-live', 'live');
+    bindSpotModal('spot-open-gif', 'gif');
+    bindSpotModal('spot-open-original', 'original');
 
-    // Pause studio video when scrolled completely offscreen to save battery
-    if ('IntersectionObserver' in window && liveVid) {
-      const studioSection = document.getElementById('studio');
-      if (studioSection) {
+    if ('IntersectionObserver' in window && liveVideo) {
+      const section = document.getElementById('sesi');
+      if (section) {
         const obs = new IntersectionObserver((entries) => {
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
-              liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => {});
-            } else if (!liveVid.paused) {
-              liveVid.pause();
-              syncVideoToggleIcon(true);
+              liveVideo.play().then(() => syncToggleIcon(false)).catch(() => {});
+            } else if (!liveVideo.paused) {
+              liveVideo.pause();
+              syncToggleIcon(true);
             }
           });
         }, { threshold: 0.05 });
-        obs.observe(studioSection);
+        obs.observe(section);
       }
     }
   }
 
   // ------------------------------------------------------------------------
-  // 3. Interactive Gallery Wall (#galeri)
+  // Curated Editorial Masonry Gallery
   // ------------------------------------------------------------------------
-  function getFilteredGallerySessions() {
-    return allSessions.filter((s) => {
-      if (galleryCategory !== 'all' && classifyEvent(s.eventName) !== galleryCategory) return false;
-      if (galleryViewMode === 'live' && !s.liveCompositeUrl) return false;
-      if (galleryViewMode === 'gif' && !s.gifUrl) return false;
-      if (galleryViewMode === 'original' && (!s.originalsUrls || !s.originalsUrls.length)) return false;
-      return Boolean(s.compositeUrl);
+  function renderGallery() {
+    const container = document.getElementById('editorial-gallery');
+    if (!container) return;
+
+    const filtered = allSessions.filter((s) => {
+      if (activeCategory === 'all') return true;
+      return classifyCategory(s.eventName) === activeCategory;
     });
-  }
 
-  function setupGalleryVideoObserver() {
-    if (galleryVideoObserver) {
-      galleryVideoObserver.disconnect();
-      galleryVideoObserver = null;
-    }
-    if (galleryViewMode !== 'live' || !('IntersectionObserver' in window)) return;
+    const curated = getUniqueEventSessions(filtered, 12);
 
-    const videos = document.querySelectorAll('#showcase-grid video[data-src]');
-    galleryVideoObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const vid = entry.target;
-        if (entry.isIntersecting) {
-          if (!vid.src && vid.dataset.src) {
-            vid.src = vid.dataset.src;
-            vid.load();
-          }
-          vid.play().catch(() => {});
-        } else if (!vid.paused) {
-          vid.pause();
-        }
-      });
-    }, { rootMargin: '120px', threshold: 0.15 });
-
-    videos.forEach((v) => galleryVideoObserver.observe(v));
-  }
-
-  function renderGalleryGrid() {
-    const grid = document.getElementById('showcase-grid');
-    const loadMoreBtn = document.getElementById('btn-load-more');
-    if (!grid) return;
-
-    const filtered = getFilteredGallerySessions();
-    const visible = filtered.slice(0, galleryVisibleLimit);
-    const isWide = galleryViewMode === 'gif' || galleryViewMode === 'original';
-
-    grid.classList.toggle('is-landscape-mode', isWide);
-
-    grid.innerHTML = visible.map((s) => {
-      const dateStr = fmtShortDate(s.timestamp);
-      const origCount = s.originalsUrls ? s.originalsUrls.length : 0;
-      let mediaHtml = '';
-      let badgesHtml = '';
-
-      if (galleryViewMode === 'live' && s.liveCompositeUrl) {
-        const poster = optImg(s.compositeUrl, 480, 72);
-        badgesHtml = '<span class="mini-media-tag mini-media-tag--live">● LIVE PHOTO</span>';
-        mediaHtml = `<video data-src="${escapeHtml(s.liveCompositeUrl)}" poster="${escapeHtml(poster)}" muted loop playsinline webkit-playsinline preload="none"></video>`;
-      } else if (galleryViewMode === 'gif' && s.gifUrl) {
-        const gifSrc = optGif(s.gifUrl, 460);
-        badgesHtml = '<span class="mini-media-tag mini-media-tag--gif">↻ ANIMASI GIF</span>';
-        mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(s.gifUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
-      } else if (galleryViewMode === 'original' && origCount > 0) {
-        const rawOrig = s.originalsUrls[0];
-        const origSrc = optImg(rawOrig, 560, 75);
-        badgesHtml = `<span class="mini-media-tag">DSLR · ${origCount} POSE</span>`;
-        mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
-      } else {
-        const compSrc = optImg(s.compositeUrl, 480, 75);
-        badgesHtml = `
-          ${s.liveCompositeUrl ? '<span class="mini-media-tag mini-media-tag--live">LIVE</span>' : ''}
-          ${s.gifUrl ? '<span class="mini-media-tag mini-media-tag--gif">GIF</span>' : ''}
-          ${origCount ? `<span class="mini-media-tag">${origCount} FOTO</span>` : ''}
-        `;
-        mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(s.compositeUrl)}" alt="${escapeHtml(s.eventName)}" loading="lazy" onerror="window.__berkisahImgFallback(this)">`;
-      }
-
-      const openTab = galleryViewMode === 'composite' ? 'all' : galleryViewMode;
+    container.innerHTML = curated.map((session, idx) => {
+      // Alternate portrait composite prints and candid DSLR landscape frames for true editorial masonry rhythm
+      const useLandscape = idx % 3 === 1 && session.originalsUrls && session.originalsUrls.length > 0;
+      const rawUrl = useLandscape ? session.originalsUrls[0] : session.compositeUrl;
+      const frameClass = useLandscape ? 'gallery-entry-frame--landscape' : 'gallery-entry-frame--portrait';
+      const imgSrc = optImg(rawUrl, useLandscape ? 620 : 540, 77);
+      const dateText = fmtDate(session.timestamp);
 
       return `
-        <article class="gallery-card" data-open-session="${escapeHtml(s.sessionId)}" data-open-tab="${openTab}" role="button" tabindex="0" aria-label="Buka sesi ${escapeHtml(s.eventName)}">
-          <div class="gallery-card-media ${isWide ? 'is-wide' : ''}">
-            <div class="card-format-badges">${badgesHtml}</div>
-            ${mediaHtml}
-            <div class="card-hover-cta">Buka Semua 4 Hasil ↗</div>
+        <article class="gallery-entry" data-gallery-session="${escapeHtml(session.sessionId)}" role="button" tabindex="0" aria-label="Buka sesi ${escapeHtml(session.eventName)}">
+          <div class="gallery-entry-frame ${frameClass}">
+            <img src="${escapeHtml(imgSrc)}" data-raw="${escapeHtml(rawUrl)}" alt="${escapeHtml(session.eventName)}" loading="lazy" onerror="window.__berkisahFallback(this)">
           </div>
-          <div class="gallery-card-info">
-            <span class="gallery-card-title">${escapeHtml(s.eventName)}</span>
-            <span class="gallery-card-date">${escapeHtml(dateStr)}</span>
+          <div class="gallery-entry-meta">
+            <span class="gallery-entry-title">${escapeHtml(session.eventName)}</span>
+            <span class="gallery-entry-date">${escapeHtml(dateText)}</span>
           </div>
         </article>
       `;
     }).join('');
-
-    if (loadMoreBtn) {
-      loadMoreBtn.style.display = filtered.length > galleryVisibleLimit ? 'inline-flex' : 'none';
-      const remaining = filtered.length - galleryVisibleLimit;
-      loadMoreBtn.textContent = `Muat Lebih Banyak Foto (+${Math.min(12, remaining)})`;
-    }
-
-    setupGalleryVideoObserver();
   }
 
-  function setGalleryViewMode(mode) {
-    galleryViewMode = mode;
-    galleryVisibleLimit = 12;
-    document.querySelectorAll('[data-view-mode]').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.viewMode === mode);
-    });
-    renderGalleryGrid();
-  }
-
-  function initGalleryControls() {
-    document.querySelectorAll('[data-view-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        setGalleryViewMode(btn.dataset.viewMode || 'composite');
+  function initGallery() {
+    const tabs = document.querySelectorAll('.filter-tab[data-cat]');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeCategory = tab.dataset.cat || 'all';
+        tabs.forEach((t) => {
+          const isAct = t === tab;
+          t.classList.toggle('is-active', isAct);
+          t.setAttribute('aria-selected', String(isAct));
+        });
+        renderGallery();
       });
     });
 
-    document.querySelectorAll('[data-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        galleryCategory = btn.dataset.cat || 'all';
-        galleryVisibleLimit = 12;
-        document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('is-active', b === btn));
-        renderGalleryGrid();
+    const gallery = document.getElementById('editorial-gallery');
+    if (gallery) {
+      gallery.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-gallery-session]');
+        if (card) openModal(card.dataset.gallerySession, 'all');
       });
-    });
-
-    const loadMoreBtn = document.getElementById('btn-load-more');
-    if (loadMoreBtn) {
-      loadMoreBtn.addEventListener('click', () => {
-        galleryVisibleLimit += 12;
-        renderGalleryGrid();
+      gallery.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          const card = e.target.closest('[data-gallery-session]');
+          if (card) {
+            e.preventDefault();
+            openModal(card.dataset.gallerySession, 'all');
+          }
+        }
       });
     }
-
-    // Hero format quick-chips jump to Gallery in that exact format mode!
-    document.querySelectorAll('[data-jump-mode]').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const mode = chip.dataset.jumpMode || 'composite';
-        setGalleryViewMode(mode);
-        const gal = document.getElementById('galeri');
-        if (gal) gal.scrollIntoView({ behavior: 'smooth' });
-      });
-    });
-
-    // Global delegated click for any [data-open-session] card (Hero Marquee + Gallery Grid)
-    document.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-open-session]');
-      if (!card) return;
-      openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const card = e.target.closest('[data-open-session]');
-        if (!card) return;
-        e.preventDefault();
-        openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
-      }
-    });
   }
 
   // ------------------------------------------------------------------------
-  // 4. Fullscreen 4-Format Session Lightbox Modal
+  // Editorial Lightbox Modal
   // ------------------------------------------------------------------------
-  function stopLightboxVideos() {
-    const body = document.getElementById('lb-body');
+  function stopModalVideos() {
+    const body = document.getElementById('modal-body');
     if (!body) return;
     body.querySelectorAll('video').forEach((v) => {
       try {
@@ -795,61 +621,58 @@
     });
   }
 
-  function renderLightboxContent() {
-    const session = sessionsById.get(lightboxSessionId);
-    const body = document.getElementById('lb-body');
+  function renderModalBody() {
+    const session = sessionsById.get(modalSessionId);
+    const body = document.getElementById('modal-body');
     if (!session || !body) return;
 
-    stopLightboxVideos();
+    stopModalVideos();
 
-    document.querySelectorAll('[data-lb-tab]').forEach((t) => {
-      const tabKey = t.dataset.lbTab;
-      if (tabKey === 'live') t.style.display = session.liveCompositeUrl ? '' : 'none';
-      if (tabKey === 'gif') t.style.display = session.gifUrl ? '' : 'none';
-      t.classList.toggle('is-active', tabKey === lightboxTab);
+    document.querySelectorAll('[data-modal-tab]').forEach((btn) => {
+      const key = btn.dataset.modalTab;
+      if (key === 'live') btn.style.display = session.liveCompositeUrl ? '' : 'none';
+      if (key === 'gif') btn.style.display = session.gifUrl ? '' : 'none';
+      btn.classList.toggle('is-active', key === modalTab);
     });
 
     const origs = session.originalsUrls || [];
 
-    if (lightboxTab === 'composite') {
-      const src = optImg(session.compositeUrl, 1200, 84);
+    if (modalTab === 'composite') {
       body.innerHTML = `
-        <div class="lb-single-stage">
-          <img src="${escapeHtml(src)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" onerror="window.__berkisahImgFallback(this)">
+        <div class="modal-single-view">
+          <img src="${escapeHtml(optImg(session.compositeUrl, 1200, 84))}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" onerror="window.__berkisahFallback(this)">
         </div>
       `;
       return;
     }
 
-    if (lightboxTab === 'live' && session.liveCompositeUrl) {
-      const poster = optImg(session.compositeUrl, 760, 75);
+    if (modalTab === 'live' && session.liveCompositeUrl) {
       body.innerHTML = `
-        <div class="lb-single-stage">
-          <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline controls></video>
+        <div class="modal-single-view">
+          <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(optImg(session.compositeUrl, 760, 76))}" autoplay loop muted playsinline webkit-playsinline controls></video>
         </div>
       `;
       return;
     }
 
-    if (lightboxTab === 'gif' && session.gifUrl) {
-      const gifSrc = optGif(session.gifUrl, 720);
+    if (modalTab === 'gif' && session.gifUrl) {
       body.innerHTML = `
-        <div class="lb-single-stage">
-          <img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(session.gifUrl)}" alt="GIF ${escapeHtml(session.eventName)}" onerror="window.__berkisahImgFallback(this)">
+        <div class="modal-single-view">
+          <img src="${escapeHtml(optGif(session.gifUrl, 720))}" data-raw="${escapeHtml(session.gifUrl)}" alt="GIF ${escapeHtml(session.eventName)}" onerror="window.__berkisahFallback(this)">
         </div>
       `;
       return;
     }
 
-    if (lightboxTab === 'original') {
+    if (modalTab === 'original') {
       body.innerHTML = `
-        <div class="lb-origs-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+        <div class="modal-originals-row">
           ${origs.map((u, idx) => `
-            <div class="lb-panel">
-              <div class="lb-panel-label"><span>Original DSLR · Pose ${idx + 1}</span><span>Canon EOS 60D</span></div>
-              <div class="lb-media-box">
-                <img src="${escapeHtml(optImg(u, 960, 82))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" onerror="window.__berkisahImgFallback(this)">
+            <div class="modal-card">
+              <div class="modal-card-media">
+                <img src="${escapeHtml(optImg(u, 960, 82))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" onerror="window.__berkisahFallback(this)">
               </div>
+              <span class="modal-card-label">Original . Pose ${idx + 1}</span>
             </div>
           `).join('')}
         </div>
@@ -857,43 +680,42 @@
       return;
     }
 
-    // Default: 'all' — Complete 4-Output Overview!
-    const poster = optImg(session.compositeUrl, 640, 75);
+    // All Formats overview
     body.innerHTML = `
-      <div class="lb-all-grid">
-        <div class="lb-panel">
-          <div class="lb-panel-label"><span>01 · Composite Frame</span><span>Cetak 4R / Strip</span></div>
-          <div class="lb-media-box">
-            <img src="${escapeHtml(optImg(session.compositeUrl, 860, 80))}" data-raw="${escapeHtml(session.compositeUrl)}" alt="Composite" onerror="window.__berkisahImgFallback(this)">
+      <div class="modal-grid-all">
+        <div class="modal-card">
+          <div class="modal-card-media">
+            <img src="${escapeHtml(optImg(session.compositeUrl, 860, 80))}" data-raw="${escapeHtml(session.compositeUrl)}" alt="Composite" onerror="window.__berkisahFallback(this)">
           </div>
+          <span class="modal-card-label">Composite</span>
         </div>
 
         ${session.liveCompositeUrl ? `
-          <div class="lb-panel">
-            <div class="lb-panel-label"><span>02 · Live Photo Video</span><span>● Auto-Play MP4</span></div>
-            <div class="lb-media-box">
-              <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline controls></video>
+          <div class="modal-card">
+            <div class="modal-card-media">
+              <video src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(optImg(session.compositeUrl, 640, 75))}" autoplay loop muted playsinline webkit-playsinline controls></video>
             </div>
+            <span class="modal-card-label">Live Photo</span>
           </div>
         ` : ''}
 
         ${session.gifUrl ? `
-          <div class="lb-panel">
-            <div class="lb-panel-label"><span>03 · Animasi GIF</span><span>Loop Antar Pose</span></div>
-            <div class="lb-media-box">
-              <img src="${escapeHtml(optGif(session.gifUrl, 600))}" data-raw="${escapeHtml(session.gifUrl)}" alt="Animasi GIF" onerror="window.__berkisahImgFallback(this)">
+          <div class="modal-card">
+            <div class="modal-card-media">
+              <img src="${escapeHtml(optGif(session.gifUrl, 600))}" data-raw="${escapeHtml(session.gifUrl)}" alt="GIF" onerror="window.__berkisahFallback(this)">
             </div>
+            <span class="modal-card-label">GIF</span>
           </div>
         ` : ''}
 
         ${origs.length ? `
-          <div class="lb-origs-strip">
+          <div class="modal-originals-row">
             ${origs.map((u, idx) => `
-              <div class="lb-panel">
-                <div class="lb-panel-label"><span>04 · Original DSLR (Pose ${idx + 1})</span><span>Godox Studio</span></div>
-                <div class="lb-media-box">
-                  <img src="${escapeHtml(optImg(u, 640, 78))}" data-raw="${escapeHtml(u)}" alt="Original Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+              <div class="modal-card">
+                <div class="modal-card-media">
+                  <img src="${escapeHtml(optImg(u, 640, 78))}" data-raw="${escapeHtml(u)}" alt="Original Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahFallback(this)">
                 </div>
+                <span class="modal-card-label">Original . Pose ${idx + 1}</span>
               </div>
             `).join('')}
           </div>
@@ -902,111 +724,116 @@
     `;
   }
 
-  function openLightbox(sessionId, initialTab) {
+  function openModal(sessionId, tab) {
     const session = sessionsById.get(sessionId);
-    const backdrop = document.getElementById('session-lightbox');
-    if (!session || !backdrop) return;
+    const overlay = document.getElementById('session-modal');
+    if (!session || !overlay) return;
 
-    lightboxSessionId = sessionId;
-    lightboxTab = initialTab || 'all';
-    if (lightboxTab === 'live' && !session.liveCompositeUrl) lightboxTab = 'all';
-    if (lightboxTab === 'gif' && !session.gifUrl) lightboxTab = 'all';
+    modalSessionId = sessionId;
+    modalTab = tab || 'all';
+    if (modalTab === 'live' && !session.liveCompositeUrl) modalTab = 'all';
+    if (modalTab === 'gif' && !session.gifUrl) modalTab = 'all';
 
-    const titleEl = document.getElementById('lb-event-title');
-    const dateEl = document.getElementById('lb-event-date');
-    const waBtn = document.getElementById('lb-wa-btn');
+    const titleEl = document.getElementById('modal-event-title');
+    const dateEl = document.getElementById('modal-event-date');
+    const waEl = document.getElementById('modal-wa-link');
 
     if (titleEl) titleEl.textContent = session.eventName;
-    if (dateEl) dateEl.textContent = `${fmtShortDate(session.timestamp)} · Berkisah Display Showcase`;
-    if (waBtn) {
-      waBtn.href = buildWaLink(
-        `Halo Berkisah Photobooth, saya tertarik dengan konsep frame & hasil foto seperti di acara "${session.eventName}". Mohon info paketnya.`
+    if (dateEl) dateEl.textContent = fmtDate(session.timestamp);
+    if (waEl) {
+      waEl.href = buildWaLink(
+        `Halo Berkisah Photobooth, saya tertarik dengan konsep frame seperti di acara "${session.eventName}". Boleh info ketersediaan tanggal?`
       );
     }
 
-    renderLightboxContent();
-    backdrop.classList.add('is-open');
-    backdrop.setAttribute('aria-hidden', 'false');
+    renderModalBody();
+    overlay.classList.add('is-open');
+    overlay.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
   }
 
-  function closeLightbox() {
-    const backdrop = document.getElementById('session-lightbox');
-    if (!backdrop || !backdrop.classList.contains('is-open')) return;
-    stopLightboxVideos();
-    backdrop.classList.remove('is-open');
-    backdrop.setAttribute('aria-hidden', 'true');
+  function closeModal() {
+    const overlay = document.getElementById('session-modal');
+    if (!overlay || !overlay.classList.contains('is-open')) return;
+    stopModalVideos();
+    overlay.classList.remove('is-open');
+    overlay.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
   }
 
-  function initLightbox() {
-    const backdrop = document.getElementById('session-lightbox');
-    const closeBtn = document.getElementById('lb-close');
+  function initModal() {
+    const overlay = document.getElementById('session-modal');
+    const closeBtn = document.getElementById('modal-close-btn');
 
-    if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
-    if (backdrop) {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) closeLightbox();
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (overlay) {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal();
       });
     }
 
-    document.querySelectorAll('[data-lb-tab]').forEach((btn) => {
+    document.querySelectorAll('[data-modal-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        lightboxTab = btn.dataset.lbTab || 'all';
-        renderLightboxContent();
+        modalTab = btn.dataset.modalTab || 'all';
+        renderModalBody();
       });
     });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeLightbox();
-        closeDrawer();
+        closeModal();
+        closeMenu();
       }
     });
   }
 
   // ------------------------------------------------------------------------
-  // 5. Mobile Drawer
+  // Mobile Navigation Sheet
   // ------------------------------------------------------------------------
-  function openDrawer() {
-    const d = document.getElementById('mobile-drawer');
-    if (!d) return;
-    d.classList.add('is-open');
-    d.setAttribute('aria-hidden', 'false');
+  function openMenu() {
+    const nav = document.getElementById('mobile-nav');
+    const btn = document.getElementById('menu-open');
+    if (!nav) return;
+    nav.classList.add('is-open');
+    nav.setAttribute('aria-hidden', 'false');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
     document.body.style.overflow = 'hidden';
   }
 
-  function closeDrawer() {
-    const d = document.getElementById('mobile-drawer');
-    if (!d) return;
-    d.classList.remove('is-open');
-    d.setAttribute('aria-hidden', 'true');
+  function closeMenu() {
+    const nav = document.getElementById('mobile-nav');
+    const btn = document.getElementById('menu-open');
+    if (!nav) return;
+    nav.classList.remove('is-open');
+    nav.setAttribute('aria-hidden', 'true');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
     document.body.style.overflow = '';
   }
 
-  function initDrawer() {
-    const openBtn = document.getElementById('mobile-menu-open');
-    const closeBtn = document.getElementById('mobile-menu-close');
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
+  function initMobileMenu() {
+    const openBtn = document.getElementById('menu-open');
+    const closeBtn = document.getElementById('menu-close');
+    const backdrop = document.getElementById('mobile-nav-backdrop');
 
-    if (openBtn) openBtn.addEventListener('click', openDrawer);
-    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
-    if (backdrop) backdrop.addEventListener('click', closeDrawer);
-    document.querySelectorAll('.drawer-link').forEach((a) => a.addEventListener('click', closeDrawer));
+    if (openBtn) openBtn.addEventListener('click', openMenu);
+    if (closeBtn) closeBtn.addEventListener('click', closeMenu);
+    if (backdrop) backdrop.addEventListener('click', closeMenu);
+    document.querySelectorAll('.mobile-nav-link').forEach((a) => a.addEventListener('click', closeMenu));
   }
 
   // ------------------------------------------------------------------------
   // Bootstrap
   // ------------------------------------------------------------------------
-  renderHeroMarquee();
-  renderStudioEventStrip();
-  selectStudioSession(activeStudioSessionId);
-  renderGalleryGrid();
-  initStudioControls();
-  initGalleryControls();
-  initLightbox();
-  initDrawer();
+  rebuildSpotlightPool();
+  renderHeroSpread();
+  renderSpotlight();
+  renderGallery();
 
-  // Live fetch all 96+ sessions from Display database
-  fetchLiveDisplaySessions();
+  initHeroInteractions();
+  initSpotlight();
+  initGallery();
+  initModal();
+  initMobileMenu();
+
+  syncFromDisplay();
 })();

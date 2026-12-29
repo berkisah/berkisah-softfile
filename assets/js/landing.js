@@ -404,26 +404,30 @@
   function createFilmstripItemHtml(session, idx, preferredFormat) {
     const format = resolveHeroFormat(session, preferredFormat);
     const formatLabel = FORMAT_LABELS[format];
+    let mediaUrl = session.compositeUrl;
     let mediaHtml = '';
 
     if (format === 'live') {
+      mediaUrl = session.liveCompositeUrl;
       const poster = optImg(session.compositeUrl, 400, 74);
-      mediaHtml = `<video data-src="${escapeHtml(session.liveCompositeUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>`;
+      mediaHtml = `<video data-src="${escapeHtml(mediaUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>`;
     } else if (format === 'gif') {
-      const gifSrc = optGif(session.gifUrl, 460);
-      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(session.gifUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      mediaUrl = session.gifUrl;
+      const gifSrc = optGif(mediaUrl, 460);
+      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else if (format === 'original') {
       const origs = session.originalsUrls || [];
-      const rawOrig = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
-      const origSrc = optImg(rawOrig, 520, 78);
-      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(rawOrig)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      mediaUrl = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
+      const origSrc = optImg(mediaUrl, 520, 78);
+      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     } else {
-      const compSrc = optImg(session.compositeUrl, 400, 78);
-      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(session.compositeUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
+      mediaUrl = session.compositeUrl;
+      const compSrc = optImg(mediaUrl, 400, 78);
+      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)}" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
     }
 
     return `
-      <div class="filmstrip-item" data-open-session="${escapeHtml(session.sessionId)}" data-open-tab="${format}" role="button" tabindex="0" aria-label="Lihat ${formatLabel} ${escapeHtml(session.eventName)}">
+      <div class="filmstrip-item" data-open-session="${escapeHtml(session.sessionId)}" data-open-tab="${format}" data-media-url="${escapeHtml(mediaUrl)}" data-poster-url="${escapeHtml(session.compositeUrl)}" data-title="${escapeHtml(session.eventName)}" data-format-label="${escapeHtml(formatLabel)}" role="button" tabindex="0" aria-label="Lihat ${formatLabel} ${escapeHtml(session.eventName)}">
         ${mediaHtml}
         <div class="filmstrip-overlay">
           <span class="filmstrip-overlay-title">${escapeHtml(session.eventName)}</span>
@@ -1086,6 +1090,126 @@
     update();
   }
 
+  function initFilmstripHoverPopup() {
+    const strip = document.getElementById('hero-filmstrip');
+    if (!strip || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+    const popup = document.createElement('div');
+    popup.className = 'filmstrip-hover-popup';
+    popup.id = 'filmstrip-hover-popup';
+    popup.setAttribute('aria-hidden', 'true');
+    popup.innerHTML = `
+      <div class="filmstrip-hover-media"></div>
+      <div class="filmstrip-hover-meta">
+        <span class="filmstrip-hover-title"></span>
+        <span class="filmstrip-hover-format"></span>
+      </div>
+    `;
+    document.body.appendChild(popup);
+
+    const mediaBox = popup.querySelector('.filmstrip-hover-media');
+    const titleEl = popup.querySelector('.filmstrip-hover-title');
+    const formatEl = popup.querySelector('.filmstrip-hover-format');
+    let currentHovered = null;
+
+    function hidePopup() {
+      currentHovered = null;
+      popup.classList.remove('is-open');
+      const vid = mediaBox.querySelector('video');
+      if (vid) {
+        try {
+          vid.pause();
+          vid.removeAttribute('src');
+          vid.load();
+        } catch (_) {}
+      }
+    }
+
+    function showPopup(item) {
+      const rect = item.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const format = item.dataset.openTab || 'composite';
+      const mediaUrl = item.dataset.mediaUrl || '';
+      const posterUrl = item.dataset.posterUrl || '';
+      const title = item.dataset.title || '';
+      const formatLabel = item.dataset.formatLabel || '';
+      if (!mediaUrl) return;
+
+      const ratio = rect.width / rect.height;
+      const isPortrait = ratio < 0.95;
+
+      let mediaW = isPortrait ? Math.round(460 * ratio) : 500;
+      let mediaH = isPortrait ? 460 : Math.round(500 / ratio);
+
+      const maxAvailW = Math.min(540, window.innerWidth - 40);
+      const maxAvailH = Math.min(500, window.innerHeight - 90);
+
+      if (mediaW > maxAvailW) {
+        mediaW = maxAvailW;
+        mediaH = Math.round(mediaW / ratio);
+      }
+      if (mediaH > maxAvailH) {
+        mediaH = maxAvailH;
+        mediaW = Math.round(mediaH * ratio);
+      }
+
+      const cardW = mediaW + 16;
+      const cardH = mediaH + 50;
+
+      const cx = Math.max(cardW / 2 + 16, Math.min(window.innerWidth - cardW / 2 - 16, rect.left + rect.width / 2));
+      const preferredCy = rect.top + rect.height / 2 - 48;
+      const cy = Math.max(cardH / 2 + 16, Math.min(window.innerHeight - cardH / 2 - 16, preferredCy));
+
+      popup.style.width = `${cardW}px`;
+      popup.style.height = `${cardH}px`;
+      popup.style.left = `${cx}px`;
+      popup.style.top = `${cy}px`;
+
+      titleEl.textContent = title;
+      formatEl.textContent = formatLabel;
+
+      const oldVid = mediaBox.querySelector('video');
+      if (oldVid) {
+        try { oldVid.pause(); } catch (_) {}
+      }
+
+      if (format === 'live') {
+        const poster = optImg(posterUrl, 720, 76);
+        mediaBox.innerHTML = `<video src="${escapeHtml(mediaUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline></video>`;
+      } else if (format === 'gif') {
+        mediaBox.innerHTML = `<img src="${escapeHtml(optGif(mediaUrl, 720))}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" onerror="window.__berkisahImgFallback(this)">`;
+      } else {
+        mediaBox.innerHTML = `<img src="${escapeHtml(optImg(mediaUrl, 900, 82))}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" onerror="window.__berkisahImgFallback(this)">`;
+      }
+
+      popup.classList.add('is-open');
+    }
+
+    strip.addEventListener('mouseover', (e) => {
+      const item = e.target.closest('.filmstrip-item');
+      if (!item || item === currentHovered) return;
+      currentHovered = item;
+      showPopup(item);
+    });
+
+    strip.addEventListener('mouseout', (e) => {
+      if (!currentHovered) return;
+      const related = e.relatedTarget;
+      if (related && currentHovered.contains(related)) return;
+      const nextItem = related && related.closest ? related.closest('.filmstrip-item') : null;
+      if (nextItem) {
+        currentHovered = nextItem;
+        showPopup(nextItem);
+        return;
+      }
+      hidePopup();
+    });
+
+    strip.addEventListener('click', hidePopup);
+    window.addEventListener('scroll', hidePopup, { passive: true });
+  }
+
   // ------------------------------------------------------------------------
   // Bootstrap
   // ------------------------------------------------------------------------
@@ -1098,6 +1222,7 @@
   initLightbox();
   initDrawer();
   initScrollState();
+  initFilmstripHoverPopup();
 
   fetchLiveDisplaySessions();
 })();

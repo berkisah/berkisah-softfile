@@ -598,6 +598,72 @@ a {
   letter-spacing: 0.04em;
 }
 
+/* Hover Zoom Popup Card (Desktop) */
+.filmstrip-hover-popup {
+  position: fixed;
+  z-index: 260;
+  pointer-events: none;
+  background: var(--bg-surface);
+  border: 1px solid rgba(92, 26, 36, 0.2);
+  border-radius: 14px;
+  padding: 8px 8px 12px;
+  box-shadow: 0 28px 64px -14px rgba(37, 9, 14, 0.42), 0 4px 12px rgba(37, 9, 14, 0.12);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.84);
+  transition: opacity 0.2s var(--ease-editorial), transform 0.26s var(--ease-editorial);
+  will-change: transform, opacity;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filmstrip-hover-popup.is-open {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.filmstrip-hover-media {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+
+.filmstrip-hover-media img,
+.filmstrip-hover-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.filmstrip-hover-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 4px;
+}
+
+.filmstrip-hover-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filmstrip-hover-format {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--maroon-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* ==========================================================================
    Section 2 — Interactive 4-Output Studio Stage
    ========================================================================== */

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Berkisah Photobooth — Live Display Photo Showcase & 4-Output Studio JS
-   Pulls real sessions from Berkisah Display (Supabase + Cloudflare R2)
+   Berkisah Photobooth — Cortex-Matched Interactive Editorial Runtime
+   Real Display Integration (Supabase + Cloudflare R2) + Motion & Lightbox
    ========================================================================== */
 
 (function () {
@@ -9,6 +9,10 @@
   const WA_NUMBER = '62895622679939';
   const SUPABASE_REST_URL = 'https://wdvedlmnapxxfvpyfwqa.supabase.co/rest/v1';
   const SUPABASE_ANON_KEY = 'sb_publishable_d9czc-ba1h674q5v4BKhAw_ke7rDMe0';
+
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function buildWaLink(msg) {
     return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`;
@@ -48,8 +52,8 @@
   function optImg(url, width, quality) {
     if (!url) return '';
     if (url.includes('wsrv.nl')) return url;
-    const w = width || 480;
-    const q = quality || 76;
+    const w = width || 520;
+    const q = quality || 78;
     return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=${w}&output=webp&q=${q}&il=1`;
   }
 
@@ -91,7 +95,7 @@
   };
 
   // ------------------------------------------------------------------------
-  // Instant Seed from Real Display Sessions (0ms first render, auto-updated)
+  // Real Display Seed Sessions (0ms render + live Supabase refresh)
   // ------------------------------------------------------------------------
   const INITIAL_SESSIONS = [
     {
@@ -250,18 +254,29 @@
     }
   ];
 
-  let allSessions = [...INITIAL_SESSIONS];
+  function shuffleArray(list) {
+    const arr = Array.isArray(list) ? [...list] : [];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  let allSessions = shuffleArray(INITIAL_SESSIONS);
   let sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
-  let activeStudioSessionId = INITIAL_SESSIONS[0].sessionId;
+  const _initDiverseFull = getDiverseSessions(
+    allSessions.filter((s) => s.compositeUrl && s.liveCompositeUrl && s.gifUrl && s.originalsUrls && s.originalsUrls.length > 0),
+    6
+  );
+  let activeStudioSessionId = (_initDiverseFull[2] || _initDiverseFull[0] || allSessions[0]).sessionId;
   let activePoseIndex = 0;
 
-  // Gallery state
-  let galleryViewMode = 'composite'; // 'composite' | 'live' | 'gif' | 'original'
-  let galleryCategory = 'all'; // 'all' | 'wedding' | 'corporate' | 'party'
+  let galleryViewMode = 'composite';
+  let galleryCategory = 'all';
   let galleryVisibleLimit = 12;
   let galleryVideoObserver = null;
 
-  // Lightbox state
   let lightboxSessionId = '';
   let lightboxTab = 'all';
 
@@ -282,6 +297,22 @@
       liveCompositeUrl: liveUrl,
       originalsUrls: originals
     };
+  }
+
+  function getDiverseSessions(list, maxItems) {
+    const seen = new Set();
+    const out = [];
+    for (const s of list) {
+      if (seen.has(s.eventName)) continue;
+      seen.add(s.eventName);
+      out.push(s);
+      if (out.length >= maxItems) return out;
+    }
+    for (const s of list) {
+      if (!out.includes(s)) out.push(s);
+      if (out.length >= maxItems) break;
+    }
+    return out;
   }
 
   async function fetchLiveDisplaySessions() {
@@ -321,195 +352,588 @@
     }
   }
 
-  function applyNewSessions(sessions, totalCount) {
-    const prevFirstId = allSessions[0] ? allSessions[0].sessionId : '';
-    allSessions = sessions;
-    sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
-
-    const totalEl = document.getElementById('total-display-count');
-    if (totalEl) totalEl.textContent = String(totalCount);
-
-    renderStudioEventStrip();
-    if (!sessionsById.has(activeStudioSessionId) || prevFirstId !== allSessions[0].sessionId) {
-      const fullFeatured = getFullFeaturedSessions();
-      if (fullFeatured[0]) {
-        selectStudioSession(fullFeatured[0].sessionId);
-      }
-    }
-    renderHeroMarquee();
-    renderGalleryGrid();
-  }
-
   function getFullFeaturedSessions() {
     return allSessions.filter(
       (s) => s.compositeUrl && s.liveCompositeUrl && s.gifUrl && s.originalsUrls && s.originalsUrls.length > 0
     );
   }
 
-  function getDiverseSessions(list, maxItems) {
-    const seen = new Set();
-    const out = [];
-    for (const s of list) {
-      if (seen.has(s.eventName)) continue;
-      seen.add(s.eventName);
-      out.push(s);
-      if (out.length >= maxItems) return out;
+  function applyNewSessions(sessions, totalCount) {
+    const prevFirstId = allSessions[0] ? allSessions[0].sessionId : '';
+    allSessions = shuffleArray(sessions);
+    sessionsById = new Map(allSessions.map((s) => [s.sessionId, s]));
+
+    const totalEl = document.getElementById('total-display-count');
+    if (totalEl) totalEl.textContent = String(totalCount);
+
+    cachedOverviewUrls = populateMediaSlots();
+    renderStudioEventStrip();
+    const fullDiverse = getDiverseSessions(getFullFeaturedSessions(), 6);
+    if (!sessionsById.has(activeStudioSessionId) || prevFirstId !== allSessions[0].sessionId) {
+      const studioPick = fullDiverse[2] || fullDiverse[0];
+      if (studioPick) {
+        selectStudioSession(studioPick.sessionId);
+      }
     }
-    for (const s of list) {
-      if (!out.includes(s)) out.push(s);
-      if (out.length >= maxItems) break;
-    }
-    return out;
+    renderGalleryGrid();
+    renderCtaFan();
   }
 
   // ------------------------------------------------------------------------
-  // 1. Hero Single-Row Frameless Filmstrip
-  //    Randomized mix of Composite, Live Photo, GIF, and Original DSLR
+  // 1. Preloader Overlay (Fast Counter + Photo Cycle)
   // ------------------------------------------------------------------------
-  const FORMAT_LABELS = {
-    composite: 'Composite Frame',
-    live: 'Live Photo',
-    gif: 'Animasi GIF',
-    original: 'Original DSLR'
-  };
+  function initPreloader() {
+    const overlay = document.getElementById('preloader');
+    const imgEl = document.getElementById('preloader-img');
+    const counterEl = document.getElementById('preloader-counter');
+    if (!overlay) return;
 
-  let heroVideoObserver = null;
-
-  function shuffleArray(list) {
-    const arr = [...list];
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }
-
-  function resolveHeroFormat(session, preferredFormat) {
-    const hasOrig = Boolean(session.originalsUrls && session.originalsUrls.length > 0);
-    const hasLive = Boolean(session.liveCompositeUrl);
-    const hasGif = Boolean(session.gifUrl);
-
-    if (preferredFormat === 'live' && hasLive) return 'live';
-    if (preferredFormat === 'gif' && hasGif) return 'gif';
-    if (preferredFormat === 'original' && hasOrig) return 'original';
-    if (preferredFormat === 'composite') return 'composite';
-
-    const available = ['composite'];
-    if (hasLive) available.push('live');
-    if (hasGif) available.push('gif');
-    if (hasOrig) available.push('original');
-    return available[Math.floor(Math.random() * available.length)];
-  }
-
-  function createFilmstripItemHtml(session, idx, preferredFormat) {
-    const format = resolveHeroFormat(session, preferredFormat);
-    const formatLabel = FORMAT_LABELS[format];
-    let mediaUrl = session.compositeUrl;
-    let mediaHtml = '';
-
-    if (format === 'live') {
-      mediaUrl = session.liveCompositeUrl;
-      const poster = optImg(session.compositeUrl, 520, 76);
-      mediaHtml = `<video data-src="${escapeHtml(mediaUrl)}" poster="${escapeHtml(poster)}" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>`;
-    } else if (format === 'gif') {
-      mediaUrl = session.gifUrl;
-      const gifSrc = optGif(mediaUrl, 520);
-      mediaHtml = `<img src="${escapeHtml(gifSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)} — Animasi GIF Berkisah Photobooth" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
-    } else if (format === 'original') {
-      const origs = session.originalsUrls || [];
-      mediaUrl = origs[Math.floor(Math.random() * origs.length)] || session.compositeUrl;
-      const origSrc = optImg(mediaUrl, 600, 80);
-      mediaHtml = `<img src="${escapeHtml(origSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)} — Original DSLR Berkisah Photobooth" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
-    } else {
-      mediaUrl = session.compositeUrl;
-      const compSrc = optImg(mediaUrl, 520, 80);
-      mediaHtml = `<img src="${escapeHtml(compSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(session.eventName)} — Composite Frame Berkisah Photobooth" loading="${idx < 6 ? 'eager' : 'lazy'}" onerror="window.__berkisahImgFallback(this)">`;
-    }
-
-    return `
-      <div class="filmstrip-item" data-open-session="${escapeHtml(session.sessionId)}" data-open-tab="${format}" data-media-url="${escapeHtml(mediaUrl)}" data-poster-url="${escapeHtml(session.compositeUrl)}" data-title="${escapeHtml(session.eventName)}" data-format-label="${escapeHtml(formatLabel)}" role="button" tabindex="0" aria-label="Lihat ${formatLabel} ${escapeHtml(session.eventName)}">
-        ${mediaHtml}
-        <div class="filmstrip-overlay">
-          <span class="filmstrip-overlay-title">${escapeHtml(session.eventName)}</span>
-          <span class="filmstrip-overlay-format">${formatLabel}</span>
-        </div>
-      </div>
-    `;
-  }
-
-  function setupHeroVideoPlayback() {
-    if (heroVideoObserver) {
-      heroVideoObserver.disconnect();
-      heroVideoObserver = null;
-    }
-    const videos = document.querySelectorAll('.hero-filmstrip-wrap video[data-src]');
-    if (!videos.length) return;
-
-    if (!('IntersectionObserver' in window)) {
-      videos.forEach((v) => {
-        if (!v.src && v.dataset.src) {
-          v.src = v.dataset.src;
-          v.load();
-        }
-        v.play().catch(() => {});
-      });
+    if (prefersReducedMotion) {
+      overlay.remove();
       return;
     }
 
-    heroVideoObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const vid = entry.target;
-        if (entry.isIntersecting) {
-          if (!vid.src && vid.dataset.src) {
-            vid.src = vid.dataset.src;
-            vid.load();
-          }
-          vid.play().catch(() => {});
-        } else if (!vid.paused) {
-          vid.pause();
+    const thumbs = getDiverseSessions(allSessions, 4).map((s) => optImg(s.compositeUrl, 360, 72));
+    if (imgEl && thumbs[0]) imgEl.src = thumbs[0];
+
+    const start = performance.now();
+    const duration = 700;
+    let lastThumbIdx = 0;
+
+    function step(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const val = Math.round(t * 100);
+      if (counterEl) counterEl.textContent = String(val);
+
+      if (imgEl && thumbs.length > 1) {
+        const idx = Math.min(thumbs.length - 1, Math.floor(t * thumbs.length));
+        if (idx !== lastThumbIdx) {
+          lastThumbIdx = idx;
+          imgEl.src = thumbs[idx];
         }
-      });
-    }, { rootMargin: '160px', threshold: 0.05 });
+      }
 
-    videos.forEach((v) => heroVideoObserver.observe(v));
-  }
-
-  function buildRandomizedFormatCycle(count) {
-    const base = ['composite', 'live', 'gif', 'original'];
-    const seq = [];
-    while (seq.length < count) {
-      seq.push(...shuffleArray(base));
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        overlay.classList.add('is-done');
+        window.setTimeout(() => overlay.remove(), 480);
+      }
     }
-    return seq.slice(0, count);
-  }
 
-  function renderHeroMarquee() {
-    const row = document.getElementById('hero-filmstrip');
-    if (!row) return;
-
-    const pool = shuffleArray(getDiverseSessions(allSessions, 16)).slice(0, 12);
-    const formats = buildRandomizedFormatCycle(pool.length);
-    const trackHtml = pool.map((s, i) => createFilmstripItemHtml(s, i, formats[i])).join('');
-
-    row.innerHTML = `<div class="filmstrip-track">${trackHtml}</div><div class="filmstrip-track" aria-hidden="true">${trackHtml}</div>`;
-    setupHeroVideoPlayback();
+    requestAnimationFrame(step);
   }
 
   // ------------------------------------------------------------------------
-  // 2. Interactive 4-Output Studio Stage
+  // 2. Hero Bounded Floating Photo Gallery Canvas (Opaque, Larger, Left & Right)
+  // ------------------------------------------------------------------------
+  function initHeroCanvas() {
+    const canvas = document.getElementById('hero-canvas');
+    if (!canvas || !canvas.getContext) return;
+
+    const ctx = canvas.getContext('2d');
+    const diverse = getDiverseSessions(allSessions, 8);
+
+    // 3 curated non-overlapping positions on the left flank + 3 on the right flank (desktop & mobile)
+    const tileConfigs = [
+      { side: 'left', slot: 'top', kind: 'composite', xRatio: 0.08, yRatio: 0.21, size: 174, rot: -0.045, ampX: 4, ampY: 6, speed: 0.0011, phase: 0.0 },
+      { side: 'left', slot: 'mid', kind: 'original', xRatio: 0.18, yRatio: 0.51, size: 180, rot: 0.032, ampX: 4, ampY: 6, speed: 0.00095, phase: 1.7 },
+      { side: 'left', slot: 'bot', kind: 'composite', xRatio: 0.08, yRatio: 0.81, size: 174, rot: 0.04, ampX: 4, ampY: 6, speed: 0.00105, phase: 3.1 },
+      { side: 'right', slot: 'top', kind: 'original', xRatio: 0.92, yRatio: 0.21, size: 180, rot: 0.045, ampX: 4, ampY: 6, speed: 0.0010, phase: 0.9 },
+      { side: 'right', slot: 'mid', kind: 'composite', xRatio: 0.82, yRatio: 0.51, size: 174, rot: -0.032, ampX: 4, ampY: 6, speed: 0.00115, phase: 2.4 },
+      { side: 'right', slot: 'bot', kind: 'original', xRatio: 0.92, yRatio: 0.81, size: 180, rot: -0.04, ampX: 4, ampY: 6, speed: 0.0009, phase: 4.2 }
+    ];
+
+    const tiles = tileConfigs.map((cfg, idx) => {
+      const s = diverse[idx % diverse.length];
+      const raw = cfg.kind === 'original' && s.originalsUrls && s.originalsUrls[0]
+        ? s.originalsUrls[0]
+        : s.compositeUrl;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = optImg(raw, 480, 82);
+      return { ...cfg, img };
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.clientWidth || window.innerWidth;
+      const h = canvas.clientHeight || window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+
+    function frame(now) {
+      const tNow = (now || performance.now()) - startTime;
+      const w = canvas.clientWidth || window.innerWidth;
+      const h = canvas.clientHeight || window.innerHeight;
+      const isMobile = w < 768;
+      const isTablet = w >= 768 && w < 1024;
+      const scale = isMobile ? 0.80 : isTablet ? 0.82 : Math.min(1.08, Math.max(0.88, w / 1400));
+      const isLight = document.documentElement.classList.contains('light');
+      ctx.clearRect(0, 0, w, h);
+
+      tiles.forEach((tile) => {
+        if (!tile.img.complete || !tile.img.naturalWidth || !tile.img.naturalHeight) return;
+
+        // Exact natural aspect ratio with large, consistent desktop/mobile card size
+        const ratio = tile.img.naturalWidth / tile.img.naturalHeight;
+        const targetArea = Math.pow(tile.size * scale, 2) * 1.26;
+        const tw = Math.sqrt(targetArea * ratio);
+        const th = Math.sqrt(targetArea / ratio);
+
+        let anchorX;
+        let anchorY;
+        const baseRot = tile.rot;
+
+        if (isMobile) {
+          const isMid = tile.slot === 'mid';
+          anchorX = tile.side === 'left'
+            ? (isMid ? w * 0.035 : w * 0.13)
+            : (isMid ? w * 0.965 : w * 0.87);
+          const mobYRatio = tile.slot === 'top' ? 0.175 : tile.slot === 'mid' ? 0.495 : 0.78;
+          anchorY = Math.max(th / 2 + 76, Math.min(h - th / 2 - 44, mobYRatio * h));
+        } else {
+          anchorX = tile.xRatio * w;
+          const minPad = tw / 2 + 18;
+          const centerHalf = isTablet ? 245 : 370;
+          if (tile.side === 'left') {
+            const maxLeftCenter = Math.max(minPad, w * 0.5 - centerHalf - tw / 2);
+            anchorX = Math.max(minPad, Math.min(maxLeftCenter, anchorX));
+          } else {
+            const minRightCenter = Math.min(w - minPad, w * 0.5 + centerHalf + tw / 2);
+            anchorX = Math.min(w - minPad, Math.max(minRightCenter, anchorX));
+          }
+          anchorY = Math.max(th / 2 + 90, Math.min(h - th / 2 - 34, tile.yRatio * h));
+        }
+
+        const ampMult = isMobile ? 0.5 : 1;
+        const bobX = prefersReducedMotion ? 0 : Math.sin(tNow * tile.speed + tile.phase) * tile.ampX * ampMult;
+        const bobY = prefersReducedMotion ? 0 : Math.cos(tNow * tile.speed * 0.85 + tile.phase) * tile.ampY * ampMult;
+        const bobRot = prefersReducedMotion ? baseRot : baseRot + Math.sin(tNow * tile.speed * 0.7 + tile.phase) * 0.012;
+
+        ctx.save();
+        ctx.translate(anchorX + bobX, anchorY + bobY);
+        ctx.rotate(bobRot);
+        ctx.globalAlpha = 1;
+
+        // Subtle shadow behind opaque photo card (lighter & tighter on mobile)
+        if (isMobile) {
+          ctx.shadowColor = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(0, 0, 0, 0.28)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 4;
+        } else {
+          ctx.shadowColor = isLight ? 'rgba(0, 0, 0, 0.14)' : 'rgba(0, 0, 0, 0.55)';
+          ctx.shadowBlur = 22;
+          ctx.shadowOffsetY = 8;
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2, -th / 2, tw, th, 16);
+        ctx.fillStyle = isLight ? '#f5f5f5' : '#171717';
+        ctx.fill();
+
+        // Reset shadow before clipping & drawing crisp opaque photo
+        ctx.shadowColor = 'transparent';
+        ctx.clip();
+        ctx.drawImage(tile.img, -tw / 2, -th / 2, tw, th);
+
+        // Crisp subtle 1px frame border
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = isLight ? 'rgba(10, 10, 10, 0.12)' : 'rgba(255, 255, 255, 0.16)';
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      if (!prefersReducedMotion) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+    if (prefersReducedMotion) {
+      tiles.forEach((t) => t.img.addEventListener('load', () => frame(performance.now()), { once: true }));
+      frame(performance.now());
+    } else {
+      rafId = requestAnimationFrame(frame);
+    }
+    window.addEventListener('beforeunload', () => cancelAnimationFrame(rafId));
+  }
+
+  // ------------------------------------------------------------------------
+  // 3. Center Floating Menu Drawer + Scroll Progress % + Theme Switcher
+  // ------------------------------------------------------------------------
+  function initMenuAndTheme() {
+    const shell = document.getElementById('menu-shell');
+    const toggleBtn = document.getElementById('menu-toggle-btn');
+    const toggleText = document.getElementById('menu-toggle-text');
+    const dropdown = document.getElementById('menu-dropdown');
+    const progressEl = document.getElementById('menu-progress');
+
+    function setMenuOpen(open) {
+      if (!shell || !dropdown || !toggleBtn) return;
+      shell.classList.toggle('is-open', open);
+      dropdown.hidden = !open;
+      toggleBtn.setAttribute('aria-expanded', String(open));
+      toggleBtn.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+      if (toggleText) toggleText.textContent = open ? 'Close' : 'Menu';
+    }
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setMenuOpen(!shell.classList.contains('is-open'));
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (shell && shell.classList.contains('is-open') && !shell.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    });
+
+    if (dropdown) {
+      dropdown.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => setMenuOpen(false));
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        closeLightbox();
+      }
+    });
+
+    function updateProgress() {
+      if (!progressEl) return;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const pct = Math.max(0, Math.min(100, Math.round((window.scrollY / maxScroll) * 100)));
+      progressEl.textContent = `${pct}%`;
+    }
+
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    updateProgress();
+
+    // Theme Switcher
+    const themeBtn = document.getElementById('theme-toggle-btn');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+    function syncThemeMeta() {
+      const isLight = document.documentElement.classList.contains('light');
+      if (themeMeta) themeMeta.content = isLight ? '#FFFFFF' : '#0A0A0A';
+      if (themeBtn) themeBtn.setAttribute('aria-label', isLight ? 'Ganti tema gelap' : 'Ganti tema terang');
+    }
+
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        const isLight = document.documentElement.classList.contains('light');
+        document.documentElement.classList.toggle('light', !isLight);
+        document.documentElement.classList.toggle('dark', isLight);
+        try {
+          localStorage.setItem('berkisah_theme', isLight ? 'dark' : 'light');
+        } catch (_) {}
+        syncThemeMeta();
+      });
+    }
+
+    syncThemeMeta();
+  }
+
+  // ------------------------------------------------------------------------
+  // 4. Populate Real Berkisah Media Slots (Showcase Video, Overview, Phone)
+  // ------------------------------------------------------------------------
+  function populateMediaSlots() {
+    const diverse = getDiverseSessions(allSessions, 12);
+    const fullDiverse = getDiverseSessions(getFullFeaturedSessions(), 10);
+    const mainLive = fullDiverse[0] || diverse.find((s) => s.liveCompositeUrl) || diverse[0];
+    const refSession = fullDiverse[1] || fullDiverse[0] || mainLive || diverse[0];
+
+    // Showcase expanding trio (Original DSLR + Live Photo + Animasi GIF)
+    const videoEl = document.getElementById('showcase-video');
+    const frameEl = document.getElementById('showcase-frame');
+    const origEl = document.getElementById('showcase-orig-img');
+    const gifEl = document.getElementById('showcase-gif-img');
+
+    if (videoEl && mainLive) {
+      videoEl.poster = optImg(mainLive.compositeUrl, 640, 78);
+      if (mainLive.liveCompositeUrl && videoEl.src !== mainLive.liveCompositeUrl) {
+        videoEl.src = mainLive.liveCompositeUrl;
+        videoEl.load();
+      }
+      videoEl.play().catch(() => {});
+    }
+    if (origEl && mainLive) {
+      const origRaw = (mainLive.originalsUrls && mainLive.originalsUrls[0]) || mainLive.compositeUrl;
+      origEl.dataset.raw = origRaw;
+      origEl.src = optImg(origRaw, 540, 78);
+      origEl.onerror = function () { window.__berkisahImgFallback(origEl); };
+    }
+    if (gifEl && mainLive) {
+      const gifRaw = mainLive.gifUrl || mainLive.compositeUrl;
+      gifEl.dataset.raw = gifRaw;
+      gifEl.src = mainLive.gifUrl ? optGif(gifRaw, 480) : optImg(gifRaw, 540, 78);
+      gifEl.onerror = function () { window.__berkisahImgFallback(gifEl); };
+    }
+    if (frameEl && mainLive) {
+      frameEl.dataset.openSession = mainLive.sessionId;
+      frameEl.dataset.openTab = 'all';
+    }
+
+    // Overview rows: 1 complete random session distinct from #product showcase
+    const origList = (refSession?.originalsUrls && refSession.originalsUrls.length)
+      ? refSession.originalsUrls
+      : (refSession?.compositeUrl ? [refSession.compositeUrl] : []);
+    const compOpt = optImg(refSession?.compositeUrl, 520, 78);
+    const overviewItems = [
+      { type: 'image', url: compOpt, raw: refSession?.compositeUrl || '' },
+      { type: refSession?.liveCompositeUrl ? 'video' : 'image', url: refSession?.liveCompositeUrl || compOpt, poster: compOpt, raw: refSession?.liveCompositeUrl || '' },
+      { type: 'image', url: refSession?.gifUrl ? optGif(refSession.gifUrl, 480) : compOpt, raw: refSession?.gifUrl || refSession?.compositeUrl || '' },
+      {
+        type: 'grid',
+        urls: origList.map((u) => ({ url: optImg(u, 360, 78), raw: u }))
+      }
+    ];
+
+    const overviewTabs = ['composite', 'live', 'gif', 'original'];
+    document.querySelectorAll('.overview-row').forEach((row, idx) => {
+      const item = overviewItems[idx];
+      if (refSession) {
+        row.dataset.openSession = refSession.sessionId;
+        row.dataset.openTab = overviewTabs[idx] || 'composite';
+      }
+      const mobMedia = row.querySelector('[data-overview-thumb]');
+      if (mobMedia && item && item.url) {
+        if (mobMedia.tagName === 'VIDEO') {
+          if (item.poster) mobMedia.poster = item.poster;
+          if (item.type === 'video' && mobMedia.src !== item.url) {
+            mobMedia.src = item.url;
+            mobMedia.load();
+          }
+          mobMedia.play().catch(() => {});
+        } else {
+          mobMedia.dataset.raw = item.raw || '';
+          mobMedia.src = item.url;
+          mobMedia.onerror = function () { window.__berkisahImgFallback(mobMedia); };
+        }
+      }
+    });
+
+    const mobOrigGrid = document.getElementById('overview-mobile-orig-grid');
+    if (mobOrigGrid && overviewItems[3]?.urls) {
+      mobOrigGrid.dataset.count = String(overviewItems[3].urls.length);
+      mobOrigGrid.innerHTML = overviewItems[3].urls.map((o, idx) => `
+        <img src="${escapeHtml(o.url)}" data-raw="${escapeHtml(o.raw)}" alt="Original Photo ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
+      `).join('');
+    }
+
+    // Eagerly pre-populate desktop floating original grid so all poses are decoded before hover
+    const floatOrigGrid = document.getElementById('overview-floating-grid');
+    if (floatOrigGrid && overviewItems[3]?.urls) {
+      floatOrigGrid.dataset.count = String(overviewItems[3].urls.length);
+      floatOrigGrid.innerHTML = overviewItems[3].urls.map((o, idx) => `
+        <img src="${escapeHtml(o.url)}" data-raw="${escapeHtml(o.raw)}" alt="Original Photo ${idx + 1}" loading="eager" onerror="window.__berkisahImgFallback(this)">
+      `).join('');
+    }
+
+    const floatingImg = document.getElementById('overview-floating-img');
+    if (floatingImg && !floatingImg.src && overviewItems[0]?.url) {
+      floatingImg.src = overviewItems[0].url;
+    }
+
+    return overviewItems;
+  }
+
+  // ------------------------------------------------------------------------
+  // 5. Scroll-Driven Animations (Showcase Expand & Manifesto Words)
+  // ------------------------------------------------------------------------
+  function initScrollChoreography() {
+    // Prepare manifesto word spans
+    const manifestoEl = document.getElementById('manifesto-copy');
+    let wordSpans = [];
+    if (manifestoEl) {
+      const words = manifestoEl.textContent.trim().split(/\s+/);
+      manifestoEl.innerHTML = words
+        .map((w) => `<span class="manifesto-word">${escapeHtml(w)}</span>`)
+        .join(' ');
+      wordSpans = Array.from(manifestoEl.querySelectorAll('.manifesto-word'));
+    }
+
+    const showcaseTrack = document.getElementById('product');
+    const showcaseFrame = document.getElementById('showcase-frame');
+    const showcaseLabel = document.getElementById('showcase-label');
+    const showcasePill = document.getElementById('showcase-scroll-pill');
+
+    function onScroll() {
+      const vh = window.innerHeight || 900;
+      const vw = window.innerWidth || 1440;
+
+      // 1) Expanding Showcase Trio (#product)
+      if (showcaseTrack && showcaseFrame) {
+        const rect = showcaseTrack.getBoundingClientRect();
+        const totalDist = Math.max(1, rect.height - vh);
+        const progress = Math.max(0, Math.min(1, -rect.top / totalDist));
+        const eased = 1 - Math.pow(1 - progress, 2.2);
+
+        const startW = Math.min(400, vw * 0.86);
+        const endW = Math.min(1360, vw - (vw >= 1024 ? 80 : 32));
+        const startH = 260;
+        const endH = Math.min(760, vh * 0.82);
+
+        const curW = startW + (endW - startW) * eased;
+        const curH = startH + (endH - startH) * eased;
+        const curY = (1 - eased) * 176;
+
+        showcaseFrame.style.setProperty('--showcase-w', `${Math.round(curW)}px`);
+        showcaseFrame.style.setProperty('--showcase-h', `${Math.round(curH)}px`);
+        showcaseFrame.style.setProperty('--showcase-y', `${Math.round(curY)}px`);
+
+        if (showcaseLabel) {
+          showcaseLabel.style.setProperty('--showcase-y', `${Math.round(curY)}px`);
+          showcaseLabel.style.opacity = String(Math.max(0, 1 - progress * 5));
+        }
+        if (showcasePill) {
+          showcasePill.style.opacity = String(Math.max(0, 1 - progress * 3.5));
+        }
+      }
+
+      // 2) Manifesto Word-by-Word Reveal
+      if (manifestoEl && wordSpans.length) {
+        if (prefersReducedMotion) {
+          wordSpans.forEach((s) => s.classList.add('is-lit'));
+        } else {
+          const rect = manifestoEl.getBoundingClientRect();
+          const p = Math.max(0, Math.min(1, (vh * 0.85 - rect.top) / (vh * 0.55 + rect.height * 0.45)));
+          const litCount = Math.round(p * wordSpans.length);
+          wordSpans.forEach((s, idx) => s.classList.toggle('is-lit', idx < litCount));
+        }
+      }
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    onScroll();
+  }
+
+  // ------------------------------------------------------------------------
+  // 6. Overview Hover Floating Photo Preview (Desktop)
+  // ------------------------------------------------------------------------
+  function initOverviewHover(getOverviewItems) {
+    const list = document.getElementById('overview-list');
+    const preview = document.getElementById('overview-floating-preview');
+    const previewImg = document.getElementById('overview-floating-img');
+    const previewVideo = document.getElementById('overview-floating-video');
+    const previewGrid = document.getElementById('overview-floating-grid');
+    if (!list || !preview || !previewImg) return;
+
+    const rows = list.querySelectorAll('.overview-row');
+    let activeIdx = -1;
+
+    function showHoverMedia(item) {
+      if (!item) return;
+      if (item.type === 'grid' && previewGrid && item.urls && item.urls.length) {
+        previewImg.hidden = true;
+        if (previewVideo) {
+          previewVideo.pause();
+          previewVideo.hidden = true;
+        }
+        previewGrid.hidden = false;
+        if (!previewGrid.children.length) {
+          previewGrid.dataset.count = String(item.urls.length);
+          previewGrid.innerHTML = item.urls.map((o, idx) => `
+            <img src="${escapeHtml(o.url)}" data-raw="${escapeHtml(o.raw)}" alt="Original Photo ${idx + 1}" loading="eager" onerror="window.__berkisahImgFallback(this)">
+          `).join('');
+        }
+        return;
+      }
+
+      if (previewGrid) previewGrid.hidden = true;
+      if (!item.url) return;
+
+      if (item.type === 'video' && previewVideo) {
+        previewImg.hidden = true;
+        previewVideo.hidden = false;
+        if (item.poster) previewVideo.poster = item.poster;
+        if (previewVideo.src !== item.url) {
+          previewVideo.src = item.url;
+          previewVideo.load();
+        }
+        previewVideo.play().catch(() => {});
+      } else {
+        if (previewVideo) {
+          previewVideo.pause();
+          previewVideo.hidden = true;
+        }
+        previewImg.hidden = false;
+        previewImg.dataset.raw = item.raw || '';
+        previewImg.dataset.triedRaw = '0';
+        previewImg.src = item.url;
+        previewImg.onerror = function () { window.__berkisahImgFallback(previewImg); };
+      }
+    }
+
+    rows.forEach((row) => {
+      const idx = Number(row.dataset.overviewIndex || 0);
+      const syncPreviewPos = (e) => {
+        const hasPointer = e && (e.clientX > 0 || e.clientY > 0);
+        const px = hasPointer ? e.clientX : Math.round(window.innerWidth * 0.62);
+        const py = hasPointer ? e.clientY : Math.round(row.getBoundingClientRect().top + 40);
+        const gridCount = previewGrid ? Number(previewGrid.dataset.count || 2) : 2;
+        const gridBound = gridCount === 1 ? window.innerWidth - 260 : gridCount === 3 ? window.innerWidth - 384 : window.innerWidth - 332;
+        const maxRight = idx === 3 ? gridBound : window.innerWidth - 280;
+        const x = Math.min(maxRight, px + 24);
+        const y = Math.max(24, Math.min(window.innerHeight - 330, py - 150));
+        preview.style.setProperty('--preview-x', `${Math.round(x)}px`);
+        preview.style.setProperty('--preview-y', `${Math.round(y)}px`);
+      };
+
+      row.addEventListener('mouseenter', (e) => {
+        if (window.innerWidth < 1024) return;
+        const items = getOverviewItems();
+        if (activeIdx !== idx && items[idx]) {
+          activeIdx = idx;
+          showHoverMedia(items[idx]);
+        }
+        syncPreviewPos(e);
+        preview.classList.add('is-visible');
+      });
+
+      row.addEventListener('mousemove', (e) => {
+        if (window.innerWidth < 1024) return;
+        syncPreviewPos(e);
+      });
+    });
+
+    list.addEventListener('mouseleave', () => {
+      preview.classList.remove('is-visible');
+      if (previewVideo) previewVideo.pause();
+    });
+  }
+
+  // ------------------------------------------------------------------------
+  // 7. Section 4 — Hasil Lengkap di Setiap Sesi (#studio)
   // ------------------------------------------------------------------------
   function renderStudioEventStrip() {
     const strip = document.getElementById('studio-event-strip');
     if (!strip) return;
 
-    const pool = getDiverseSessions(getFullFeaturedSessions(), 12);
-    strip.innerHTML = pool.map((s) => {
+    const featured = getDiverseSessions(getFullFeaturedSessions(), 10);
+    if (!featured.length) return;
+
+    strip.innerHTML = featured.map((s) => {
       const active = s.sessionId === activeStudioSessionId ? 'is-active' : '';
-      const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 96, 70);
+      const thumb = optImg(s.originalsUrls[0] || s.compositeUrl, 120, 70);
       return `
         <button type="button" class="event-pill-btn ${active}" data-studio-session="${escapeHtml(s.sessionId)}" role="tab" aria-selected="${active ? 'true' : 'false'}">
           <img class="event-pill-thumb" src="${escapeHtml(thumb)}" data-raw="${escapeHtml(s.originalsUrls[0] || s.compositeUrl)}" alt="" aria-hidden="true" loading="lazy" onerror="window.__berkisahImgFallback(this)">
-          <span class="event-pill-name">${escapeHtml(s.eventName)}</span>
+          <span>${escapeHtml(s.eventName)}</span>
         </button>
       `;
     }).join('');
@@ -536,15 +960,15 @@
     origImg.dataset.raw = activeRaw;
     origImg.dataset.triedRaw = '0';
     origImg.alt = `${session.eventName} — Original DSLR Pose ${activePoseIndex + 1} Berkisah Photobooth`;
-    origImg.src = optImg(activeRaw, 740, 80);
+    origImg.src = optImg(activeRaw, 720, 80);
     origImg.onerror = function () { window.__berkisahImgFallback(origImg); };
-    if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} dari ${origs.length}`;
+    if (origBadge) origBadge.textContent = `Pose ${activePoseIndex + 1} / ${origs.length}`;
 
     bar.innerHTML = origs.slice(0, 5).map((u, idx) => `
       <button type="button" class="pose-thumb-btn ${idx === activePoseIndex ? 'is-active' : ''}" data-pose-idx="${idx}" aria-label="Lihat Pose ${idx + 1}">
         <img src="${escapeHtml(optImg(u, 140, 70))}" data-raw="${escapeHtml(u)}" alt="Pose ${idx + 1}" loading="lazy" onerror="window.__berkisahImgFallback(this)">
       </button>
-    `).join('') + `<span class="pose-count-label">Canon DSLR</span>`;
+    `).join('') + `<span class="pose-count-label">Canon 60D</span>`;
   }
 
   function selectStudioSession(sessionId) {
@@ -560,17 +984,15 @@
       btn.setAttribute('aria-selected', String(isAct));
     });
 
-    // 1. Composite
     const compImg = document.getElementById('studio-composite-img');
     if (compImg && session.compositeUrl) {
       compImg.dataset.raw = session.compositeUrl;
       compImg.dataset.triedRaw = '0';
       compImg.alt = `${session.eventName} — Composite Frame Berkisah Photobooth`;
-      compImg.src = optImg(session.compositeUrl, 780, 80);
+      compImg.src = optImg(session.compositeUrl, 760, 80);
       compImg.onerror = function () { window.__berkisahImgFallback(compImg); };
     }
 
-    // 2. Live Photo Video
     const liveVid = document.getElementById('studio-live-video');
     if (liveVid && session.liveCompositeUrl) {
       liveVid.poster = optImg(session.compositeUrl, 640, 74);
@@ -583,17 +1005,15 @@
       liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => syncVideoToggleIcon(true));
     }
 
-    // 3. Animated GIF
     const gifImg = document.getElementById('studio-gif-img');
     if (gifImg && session.gifUrl) {
       gifImg.dataset.raw = session.gifUrl;
       gifImg.dataset.triedRaw = '0';
       gifImg.alt = `${session.eventName} — Animasi GIF Berkisah Photobooth`;
-      gifImg.src = optGif(session.gifUrl, 540);
+      gifImg.src = optGif(session.gifUrl, 520);
       gifImg.onerror = function () { window.__berkisahImgFallback(gifImg); };
     }
 
-    // 4. Original DSLR
     renderPoseThumbs(session);
 
     const titleEl = document.getElementById('studio-active-event');
@@ -678,8 +1098,8 @@
       tab.addEventListener('click', () => {
         const kind = tab.dataset.mobCard || 'all';
         mobTabs.forEach((t) => t.classList.toggle('is-active', t === tab));
-        document.querySelectorAll('.output-card[data-card-kind]').forEach((card) => {
-          card.classList.toggle('is-mob-hidden', kind !== 'all' && card.dataset.cardKind !== kind);
+        document.querySelectorAll('[data-card-kind]').forEach((card) => {
+          card.classList.toggle('is-hidden-mob', kind !== 'all' && card.dataset.cardKind !== kind);
         });
       });
     });
@@ -693,7 +1113,6 @@
               liveVid.play().then(() => syncVideoToggleIcon(false)).catch(() => {});
             } else if (!liveVid.paused) {
               liveVid.pause();
-              syncVideoToggleIcon(true);
             }
           });
         }, { threshold: 0.05 });
@@ -703,7 +1122,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 3. Galeri Momen Pilihan (#galeri)
+  // 8. Section 5 — Galeri Momen Pilihan (#gallery)
   // ------------------------------------------------------------------------
   function getFilteredGallerySessions() {
     return allSessions.filter((s) => {
@@ -760,7 +1179,7 @@
 
       if (galleryViewMode === 'live' && s.liveCompositeUrl) {
         const poster = optImg(s.compositeUrl, 500, 75);
-        indicatorHtml = '<span class="card-quiet-indicator"><span class="mode-live-dot"></span>Live</span>';
+        indicatorHtml = '<span class="card-quiet-indicator"><span class="live-dot"></span>Live</span>';
         mediaHtml = `<video data-src="${escapeHtml(s.liveCompositeUrl)}" poster="${escapeHtml(poster)}" muted loop playsinline webkit-playsinline preload="none"></video>`;
       } else if (galleryViewMode === 'gif' && s.gifUrl) {
         const gifSrc = optGif(s.gifUrl, 480);
@@ -793,11 +1212,10 @@
     if (loadMoreBtn) {
       loadMoreBtn.style.display = filtered.length > galleryVisibleLimit ? 'inline-flex' : 'none';
       const remaining = filtered.length - galleryVisibleLimit;
-      loadMoreBtn.textContent = `Muat Lebih Banyak Foto (+${Math.min(12, remaining)})`;
+      loadMoreBtn.textContent = `Muat lebih banyak foto (+${Math.min(12, remaining)})`;
     }
 
     setupGalleryVideoObserver();
-    observeRevealBatch(grid.querySelectorAll('.gallery-card'), 50);
   }
 
   function setGalleryViewMode(mode) {
@@ -820,7 +1238,9 @@
       btn.addEventListener('click', () => {
         galleryCategory = btn.dataset.cat || 'all';
         galleryVisibleLimit = 12;
-        document.querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        document.querySelectorAll('[data-cat]').forEach((b) => {
+          b.classList.toggle('is-active', b === btn);
+        });
         renderGalleryGrid();
       });
     });
@@ -832,33 +1252,101 @@
         renderGalleryGrid();
       });
     }
+  }
 
-    document.querySelectorAll('[data-jump-mode]').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const mode = chip.dataset.jumpMode || 'composite';
-        setGalleryViewMode(mode);
-        const gal = document.getElementById('galeri');
-        if (gal) gal.scrollIntoView({ behavior: 'smooth' });
+  // ------------------------------------------------------------------------
+  // 8. Section 6 — Integrations / Event & Output Pills Marquee
+  // ------------------------------------------------------------------------
+  function renderPillsMarquees() {
+    const track1 = document.getElementById('pills-marquee-1');
+    const track2 = document.getElementById('pills-marquee-2');
+    if (!track1 || !track2) return;
+
+    const row1 = [
+      { name: 'Wedding', tag: 'Resepsi & Sangjit', icon: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>' },
+      { name: 'Engagement', tag: 'Lamaran & Siraman', icon: '<circle cx="12" cy="12" r="9"/><path d="M8 12l2.5 2.5L16 9"/>' },
+      { name: 'Corporate', tag: 'Gathering & Gala', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4"/>' },
+      { name: 'Brand Event', tag: 'Peluncuran Produk', icon: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' },
+      { name: 'Campus', tag: 'Wisuda & Prom', icon: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>' },
+      { name: 'Birthday', tag: 'Sweet 17 & Party', icon: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/>' }
+    ];
+
+    const row2 = [
+      { name: 'Composite 2x6', tag: 'Photostrip Cetak', icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/>' },
+      { name: 'Composite 4R', tag: 'Kartu Postcard', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/>' },
+      { name: 'Live Photo', tag: 'Video Bergerak', icon: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>' },
+      { name: 'Animasi GIF', tag: 'Boomerang & Pose', icon: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>' },
+      { name: 'Original HD', tag: 'Canon EOS 60D', icon: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>' },
+      { name: 'QR Gallery', tag: 'Unduh Tanpa App', icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' }
+    ];
+
+    const renderGroup = (items) =>
+      items.map((item) => `
+        <div class="feature-pill-badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${item.icon}</svg>
+          <span class="feature-pill-name">${escapeHtml(item.name)}</span>
+          <span class="feature-pill-tag">${escapeHtml(item.tag)}</span>
+        </div>
+      `).join('');
+
+    const html1 = renderGroup(row1) + renderGroup(row1);
+    const html2 = renderGroup(row2) + renderGroup(row2);
+    track1.innerHTML = html1 + html1;
+    track2.innerHTML = html2 + html2;
+  }
+
+  // ------------------------------------------------------------------------
+  // 9. FAQ Accordion
+  // ------------------------------------------------------------------------
+  function initFaq() {
+    const faqItems = Array.from(document.querySelectorAll('.faq-item'));
+    faqItems.forEach((item) => {
+      const trigger = item.querySelector('.faq-trigger');
+      if (!trigger) return;
+      trigger.addEventListener('click', () => {
+        const willOpen = !item.classList.contains('is-open');
+        faqItems.forEach((other) => {
+          other.classList.remove('is-open');
+          const ot = other.querySelector('.faq-trigger');
+          if (ot) ot.setAttribute('aria-expanded', 'false');
+        });
+        if (willOpen) {
+          item.classList.add('is-open');
+          trigger.setAttribute('aria-expanded', 'true');
+        }
       });
-    });
-
-    document.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-open-session]');
-      if (!card) return;
-      openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const card = e.target.closest('[data-open-session]');
-        if (!card) return;
-        e.preventDefault();
-        openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
-      }
     });
   }
 
   // ------------------------------------------------------------------------
-  // 4. Fullscreen 4-Format Session Lightbox Modal
+  // 10. Section 10 — Fanned 5-Card Arc (#cta-fan)
+  // ------------------------------------------------------------------------
+  function renderCtaFan() {
+    const fan = document.getElementById('cta-fan');
+    if (!fan) return;
+
+    const picks = getDiverseSessions(allSessions, 5);
+    const fanTransforms = [
+      { x: -168, y: 26, rot: -14, z: 1 },
+      { x: -84, y: 8, rot: -7, z: 2 },
+      { x: 0, y: 0, rot: 0, z: 3 },
+      { x: 84, y: 8, rot: 7, z: 2 },
+      { x: 168, y: 26, rot: 14, z: 1 }
+    ];
+
+    fan.innerHTML = picks.slice(0, 5).map((s, idx) => {
+      const t = fanTransforms[idx];
+      const u = optImg(s.compositeUrl, 340, 76);
+      return `
+        <div class="cta-fan-card" style="z-index:${t.z};transform:translateX(calc(-50% + ${t.x}px)) translateY(${t.y}px) rotate(${t.rot}deg);">
+          <img src="${escapeHtml(u)}" alt="" loading="lazy">
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ------------------------------------------------------------------------
+  // 11. 4-Format Session Lightbox Modal
   // ------------------------------------------------------------------------
   function stopLightboxVideos() {
     const body = document.getElementById('lb-body');
@@ -920,7 +1408,7 @@
 
     if (lightboxTab === 'original') {
       body.innerHTML = `
-        <div class="lb-origs-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+        <div class="lb-origs-strip">
           ${origs.map((u, idx) => `
             <div class="lb-panel">
               <div class="lb-panel-label"><span>Original DSLR · Pose ${idx + 1}</span><span>Canon EOS 60D</span></div>
@@ -1033,299 +1521,62 @@
       });
     });
 
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-open-session]');
+      if (!card) return;
+      openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
+    });
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeLightbox();
-        closeDrawer();
+      if (e.key === 'Enter' || e.key === ' ') {
+        const card = e.target.closest('[data-open-session]');
+        if (!card) return;
+        e.preventDefault();
+        openLightbox(card.dataset.openSession, card.dataset.openTab || 'all');
       }
     });
-  }
-
-  // ------------------------------------------------------------------------
-  // 5. Mobile Drawer
-  // ------------------------------------------------------------------------
-  function openDrawer() {
-    const d = document.getElementById('mobile-drawer');
-    if (!d) return;
-    d.classList.add('is-open');
-    d.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeDrawer() {
-    const d = document.getElementById('mobile-drawer');
-    if (!d) return;
-    d.classList.remove('is-open');
-    d.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
-  }
-
-  function initDrawer() {
-    const openBtn = document.getElementById('mobile-menu-open');
-    const closeBtn = document.getElementById('mobile-menu-close');
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
-
-    if (openBtn) openBtn.addEventListener('click', openDrawer);
-    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
-    if (backdrop) backdrop.addEventListener('click', closeDrawer);
-    document.querySelectorAll('.drawer-link').forEach((a) => a.addEventListener('click', closeDrawer));
-  }
-
-  // ------------------------------------------------------------------------
-  // 6. Navbar Scroll Shadow & Floating WhatsApp Visibility (after Hero)
-  // ------------------------------------------------------------------------
-  function initScrollState() {
-    const header = document.getElementById('top');
-    const hero = document.getElementById('hero');
-    const waFloat = document.querySelector('.wa-float');
-
-    const update = () => {
-      if (header) {
-        header.classList.toggle('is-scrolled', window.scrollY > 12);
-      }
-      if (waFloat && hero) {
-        const pastHero = hero.getBoundingClientRect().bottom <= 100;
-        waFloat.classList.toggle('is-visible', pastHero);
-      }
-    };
-
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update, { passive: true });
-    update();
-  }
-
-  function initFilmstripHoverPopup() {
-    const strip = document.getElementById('hero-filmstrip');
-    if (!strip || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-
-    const popup = document.createElement('div');
-    popup.className = 'filmstrip-hover-popup';
-    popup.id = 'filmstrip-hover-popup';
-    popup.setAttribute('aria-hidden', 'true');
-    popup.innerHTML = `
-      <div class="filmstrip-hover-media"></div>
-      <div class="filmstrip-hover-meta">
-        <span class="filmstrip-hover-title"></span>
-        <span class="filmstrip-hover-format"></span>
-      </div>
-    `;
-    document.body.appendChild(popup);
-
-    const mediaBox = popup.querySelector('.filmstrip-hover-media');
-    const titleEl = popup.querySelector('.filmstrip-hover-title');
-    const formatEl = popup.querySelector('.filmstrip-hover-format');
-    let currentHovered = null;
-
-    function hidePopup() {
-      currentHovered = null;
-      popup.classList.remove('is-open');
-      const vid = mediaBox.querySelector('video');
-      if (vid) {
-        try {
-          vid.pause();
-          vid.removeAttribute('src');
-          vid.load();
-        } catch (_) {}
-      }
-    }
-
-    function showPopup(item) {
-      const rect = item.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-
-      const format = item.dataset.openTab || 'composite';
-      const mediaUrl = item.dataset.mediaUrl || '';
-      const posterUrl = item.dataset.posterUrl || '';
-      const title = item.dataset.title || '';
-      const formatLabel = item.dataset.formatLabel || '';
-      if (!mediaUrl) return;
-
-      const ratio = rect.width / rect.height;
-      const isPortrait = ratio < 0.95;
-
-      let mediaW = isPortrait ? Math.round(460 * ratio) : 500;
-      let mediaH = isPortrait ? 460 : Math.round(500 / ratio);
-
-      const maxAvailW = Math.min(540, window.innerWidth - 40);
-      const maxAvailH = Math.min(500, window.innerHeight - 90);
-
-      if (mediaW > maxAvailW) {
-        mediaW = maxAvailW;
-        mediaH = Math.round(mediaW / ratio);
-      }
-      if (mediaH > maxAvailH) {
-        mediaH = maxAvailH;
-        mediaW = Math.round(mediaH * ratio);
-      }
-
-      const cardW = mediaW + 16;
-      const cardH = mediaH + 50;
-
-      const cx = Math.max(cardW / 2 + 16, Math.min(window.innerWidth - cardW / 2 - 16, rect.left + rect.width / 2));
-      const preferredCy = rect.top + rect.height / 2 - 48;
-      const cy = Math.max(cardH / 2 + 16, Math.min(window.innerHeight - cardH / 2 - 16, preferredCy));
-
-      popup.style.width = `${cardW}px`;
-      popup.style.height = `${cardH}px`;
-      popup.style.left = `${cx}px`;
-      popup.style.top = `${cy}px`;
-
-      titleEl.textContent = title;
-      formatEl.textContent = formatLabel;
-
-      const sourceImg = item.querySelector('img');
-      const sourceVid = item.querySelector('video');
-      const oldVid = mediaBox.querySelector('video');
-      if (oldVid) {
-        try { oldVid.pause(); } catch (_) {}
-      }
-
-      if (format === 'live') {
-        const cachedPoster = (sourceVid && sourceVid.poster) || optImg(posterUrl, 520, 76);
-        const cachedVidSrc = (sourceVid && (sourceVid.currentSrc || sourceVid.src)) || mediaUrl;
-        const startTime = sourceVid && Number.isFinite(sourceVid.currentTime) ? sourceVid.currentTime : 0;
-        mediaBox.innerHTML = `
-          <img class="filmstrip-hover-poster" src="${escapeHtml(cachedPoster)}" alt="${escapeHtml(title)}">
-          <video src="${escapeHtml(cachedVidSrc)}" poster="${escapeHtml(cachedPoster)}" autoplay loop muted playsinline webkit-playsinline></video>
-        `;
-        const popupVid = mediaBox.querySelector('video');
-        if (popupVid && startTime > 0) {
-          popupVid.addEventListener('loadedmetadata', () => {
-            try { popupVid.currentTime = startTime; } catch (_) {}
-          }, { once: true });
-        }
-      } else {
-        const fallbackSrc = format === 'gif' ? optGif(mediaUrl, 520) : optImg(mediaUrl, 560, 80);
-        const cachedImgSrc = (sourceImg && (sourceImg.currentSrc || sourceImg.src)) || fallbackSrc;
-        mediaBox.innerHTML = `<img src="${escapeHtml(cachedImgSrc)}" data-raw="${escapeHtml(mediaUrl)}" alt="${escapeHtml(title)}" onerror="window.__berkisahImgFallback(this)">`;
-      }
-
-      popup.classList.add('is-open');
-    }
-
-    strip.addEventListener('mouseover', (e) => {
-      const item = e.target.closest('.filmstrip-item');
-      if (!item || item === currentHovered) return;
-      currentHovered = item;
-      showPopup(item);
-    });
-
-    strip.addEventListener('mouseout', (e) => {
-      if (!currentHovered) return;
-      const related = e.relatedTarget;
-      if (related && currentHovered.contains(related)) return;
-      const nextItem = related && related.closest ? related.closest('.filmstrip-item') : null;
-      if (nextItem) {
-        currentHovered = nextItem;
-        showPopup(nextItem);
-        return;
-      }
-      hidePopup();
-    });
-
-    strip.addEventListener('click', hidePopup);
-    window.addEventListener('scroll', hidePopup, { passive: true });
-  }
-
-  // ------------------------------------------------------------------------
-  // 8. Simple Editorial Scroll Reveal
-  // ------------------------------------------------------------------------
-  let revealObserver = null;
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function markElementRevealed(el) {
-    if (!el || el.classList.contains('is-revealed')) return;
-    const delayMs = parseInt(el.dataset.revealDelay || '0', 10) || 0;
-    el.classList.add('is-revealed');
-    window.setTimeout(() => {
-      el.classList.add('is-settled');
-    }, delayMs + 600);
-  }
-
-  function observeRevealBatch(elements, stepMs = 60, maxStagger = 6) {
-    const list = Array.from(elements || []);
-    if (!list.length) return;
-
-    if (!revealObserver) {
-      list.forEach((el) => el.classList.add('is-revealed', 'is-settled'));
-      return;
-    }
-
-    list.forEach((el, idx) => {
-      if (el.classList.contains('is-revealed')) return;
-      const delay = (idx % maxStagger) * stepMs;
-      el.dataset.revealDelay = String(delay);
-      el.style.setProperty('--reveal-delay', `${delay}ms`);
-      el.classList.add('reveal-item');
-
-      const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.94) {
-        requestAnimationFrame(() => markElementRevealed(el));
-      } else {
-        revealObserver.observe(el);
-      }
-    });
-  }
-
-  function revealAboveOrInView() {
-    if (!revealObserver) return;
-    const cutoff = window.innerHeight * 0.96;
-    document.querySelectorAll('.reveal-item:not(.is-revealed)').forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      if (rect.top <= cutoff) {
-        markElementRevealed(el);
-        revealObserver.unobserve(el);
-      }
-    });
-  }
-
-  function initScrollReveal() {
-    if (prefersReducedMotion || !('IntersectionObserver' in window)) return;
-
-    document.documentElement.classList.add('has-reveal');
-    revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        markElementRevealed(entry.target);
-        revealObserver.unobserve(entry.target);
-      });
-    }, {
-      threshold: 0.05,
-      rootMargin: '0px 0px -20px 0px'
-    });
-
-    let scrollRaf = 0;
-    window.addEventListener('scroll', () => {
-      if (scrollRaf) return;
-      scrollRaf = requestAnimationFrame(() => {
-        scrollRaf = 0;
-        revealAboveOrInView();
-      });
-    }, { passive: true });
-
-    observeRevealBatch(document.querySelectorAll('#studio .studio-top, #studio .event-selector-strip, #studio .studio-mobile-tabs, #studio .studio-bottom-bar'), 55, 4);
-    observeRevealBatch(document.querySelectorAll('#studio .output-card'), 70, 4);
-    observeRevealBatch(document.querySelectorAll('#galeri .gallery-head, #galeri .gallery-toolbar, #galeri .gallery-actions-bottom'), 55, 3);
-    observeRevealBatch(document.querySelectorAll('#kualitas .spec-card'), 70, 4);
-    observeRevealBatch(document.querySelectorAll('.site-footer .footer-grid > *, .site-footer .footer-bottom'), 65, 5);
   }
 
   // ------------------------------------------------------------------------
   // Bootstrap
   // ------------------------------------------------------------------------
-  initScrollReveal();
-  renderHeroMarquee();
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link) return;
+    const href = link.getAttribute('href');
+    if (!href || href === '#') return;
+    const target = document.querySelector(href);
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start'
+    });
+    if (history.replaceState) {
+      history.replaceState(null, '', href);
+    }
+  });
+
+  let cachedOverviewUrls = [];
+  const refreshOverviewUrls = () => {
+    cachedOverviewUrls = populateMediaSlots();
+  };
+
+  initPreloader();
+  initHeroCanvas();
+  initMenuAndTheme();
+  refreshOverviewUrls();
   renderStudioEventStrip();
   selectStudioSession(activeStudioSessionId);
   renderGalleryGrid();
+  renderPillsMarquees();
+  renderCtaFan();
   initStudioControls();
   initGalleryControls();
+  initScrollChoreography();
+  initOverviewHover(() => cachedOverviewUrls);
+  initFaq();
   initLightbox();
-  initDrawer();
-  initScrollState();
-  initFilmstripHoverPopup();
 
   fetchLiveDisplaySessions();
 })();

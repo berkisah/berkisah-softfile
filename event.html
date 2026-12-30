@@ -1246,7 +1246,7 @@
       <div class="display-mode-bar" role="tablist" aria-label="Kategori Format Foto">
         <button type="button" class="display-mode-btn is-active" data-view-mode="composite" role="tab" aria-selected="true">Frame</button>
         <button type="button" class="display-mode-btn" data-view-mode="live" role="tab" aria-selected="false"><span class="card-live-dot"></span>Live Photo</button>
-        <button type="button" class="display-mode-btn" data-view-mode="gif" role="tab" aria-selected="false">Animasi</button>
+        <button type="button" class="display-mode-btn" data-view-mode="gif" role="tab" aria-selected="false" aria-hidden="true" style="display: none;">Animasi</button>
         <button type="button" class="display-mode-btn" data-view-mode="original" role="tab" aria-selected="false">Photo</button>
       </div>
       <div class="hero-actions-hint" id="heroActionsHint">
@@ -1435,6 +1435,31 @@
     const loadingEl = document.getElementById('loading-indicator');
     const anchorEl = document.getElementById('scroll-anchor');
     const bottomDownloadEl = document.getElementById('bottom-download-actions');
+    const gifModeBtn = document.querySelector('.display-mode-btn[data-view-mode="gif"]');
+    let eventHasGif = null;
+
+    function hasValidMediaUrl(u) {
+      const cleaned = cleanMediaUrl(u);
+      return typeof cleaned === 'string' && /^https?:\/\//i.test(cleaned);
+    }
+
+    function updateGifTabVisibility(hasGif) {
+      if (typeof hasGif === 'boolean') eventHasGif = hasGif;
+      const shouldShow = eventHasGif === true || allLoadedSessions.some((s) => hasValidMediaUrl(s.gifUrl));
+      if (gifModeBtn) {
+        gifModeBtn.style.display = shouldShow ? '' : 'none';
+        gifModeBtn.setAttribute('aria-hidden', String(!shouldShow));
+      }
+      if (!shouldShow && activeViewMode === 'gif') {
+        activeViewMode = 'composite';
+        document.querySelectorAll('.display-mode-btn[data-view-mode]').forEach((b) => {
+          const act = b.dataset.viewMode === 'composite';
+          b.classList.toggle('is-active', act);
+          b.setAttribute('aria-selected', String(act));
+        });
+        rerenderGridForMode();
+      }
+    }
 
     const fmtDate = (ts) => {
       return new Date(ts).toLocaleString('id-ID', { 
@@ -1581,14 +1606,23 @@
           return { rows: Array.isArray(rows) ? rows : [], totalSessions };
         });
 
-        const [ev, sessData] = await Promise.all([eventPromise, sessionsPromise]);
+        const gifCheckPromise = includeEventInfo
+          ? supabaseGet(`photo_sessions?event_id=eq.${encodeURIComponent(targetEventId)}&gif_url=ilike.http*&select=session_id&limit=1`)
+              .then(r => r.json())
+              .then(rows => Array.isArray(rows) && rows.length > 0)
+              .catch(() => null)
+          : Promise.resolve(null);
+
+        const [ev, sessData, hasGifCheck] = await Promise.all([eventPromise, sessionsPromise, gifCheckPromise]);
         const sessions = sessData.rows.map(mapSupabaseSession);
+        const pageHasGif = sessions.some((s) => hasValidMediaUrl(s.gifUrl));
         return {
           success: true,
           event: ev,
           sessions,
           totalSessions: sessData.totalSessions !== null ? sessData.totalSessions : sessions.length,
-          hasMore: sessions.length === parseInt(pageLimit, 10)
+          hasMore: sessions.length === parseInt(pageLimit, 10),
+          hasGif: typeof hasGifCheck === 'boolean' ? (hasGifCheck || pageHasGif) : (pageHasGif ? true : null)
         };
       } catch (err) {
         throw new Error(err?.message || 'Gagal memuat data galeri event');
@@ -1613,7 +1647,7 @@
     function matchesViewMode(session, mode) {
       if (!session) return false;
       if (mode === 'live') return Boolean(session.liveCompositeUrl);
-      if (mode === 'gif') return Boolean(session.gifUrl);
+      if (mode === 'gif') return hasValidMediaUrl(session.gifUrl);
       if (mode === 'original') return dedupeOriginals(session.originalsUrls).length > 0;
       return Boolean(session.compositeUrl || session.gifUrl || (session.originalsUrls && session.originalsUrls[0]));
     }
@@ -1788,15 +1822,24 @@
 
           offset += sessions.length;
           hasMore = payload.hasMore;
+          if (typeof payload.hasGif === 'boolean') {
+            updateGifTabVisibility(payload.hasGif);
+          } else if (sessions.some((s) => hasValidMediaUrl(s.gifUrl))) {
+            updateGifTabVisibility(true);
+          } else if (!hasMore && eventHasGif !== true) {
+            updateGifTabVisibility(false);
+          }
           if (addedVisibleCount === 0 && hasMore) shouldContinueLoad = true;
         } else if (offset === 0) {
           // No sessions at all
           grid.innerHTML = '<div class="empty-state">Belum ada foto untuk event ini.</div>';
           if (bottomDownloadEl) bottomDownloadEl.style.display = 'none';
+          updateGifTabVisibility(false);
           hasMore = false;
         } else {
           // Reached the end
           hasMore = false;
+          if (eventHasGif !== true) updateGifTabVisibility(false);
         }
 
       } catch (err) {

@@ -475,6 +475,40 @@
       transform: translateX(-50%) scale(1.05);
       background: #8b1212;
     }
+    .modal-bottom-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .btn-copy-session {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--primary);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      padding: 12px 24px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+      transition: transform 0.2s, background 0.2s, color 0.2s;
+    }
+    .btn-copy-session:hover {
+      transform: translateY(-2px);
+      background: #ffffff;
+    }
+    .btn-copy-session.copied {
+      background: #14532d;
+      color: #ffffff;
+      border-color: #14532d;
+    }
 
     .empty-state {
       text-align: center;
@@ -556,6 +590,7 @@
       }
       .modal-item-wrapper {
         height: auto;
+        flex-shrink: 0;
         border-radius: 12px;
       }
       .modal-item.featured .modal-item-wrapper {
@@ -578,6 +613,14 @@
         font-size: 0.84rem;
         text-align: center;
         box-shadow: none;
+      }
+      .modal-bottom-actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .modal-bottom-actions > button {
+        width: 100%;
+        max-width: none !important;
       }
       .modal-btn:hover {
         transform: none;
@@ -1733,8 +1776,8 @@
                 <img src="${escapeAttr(displayUrl)}" data-raw-url="${escapeAttr(url)}" data-dl-type="${escapeAttr(dlType)}" alt="${escapeAttr(dlType)}" style="opacity: 0; transition: opacity 0.5s ease; position: relative; z-index: 2;"
                      onload="this.style.opacity=1; this.previousElementSibling.style.display='none';"
                      onerror="if(this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedRaw){this.dataset.triedRaw='1';this.src=this.dataset.rawUrl;return;}if(!this.src.includes('wsrv.nl') && this.dataset.rawUrl && !this.dataset.triedWsrv){this.dataset.triedWsrv='1';this.src='https://wsrv.nl/?url='+encodeURIComponent(this.dataset.rawUrl)+(this.dataset.dlType==='gif'?'&n=-1':'&w=1080&output=webp&q=80');return;}this.previousElementSibling.innerHTML='<span style=\\'color:#777; font-size:0.9rem;\\'>Gagal memuat foto</span>';">
-                <button class="modal-btn" style="z-index: 3;" data-url="${escapeAttr(url)}" data-type="${escapeAttr(dlType)}">${label}</button>
               </div>
+              <button class="modal-btn" style="z-index: 5;" data-url="${escapeAttr(url)}" data-type="${escapeAttr(dlType)}">${label}</button>
             `;
           };
 
@@ -1763,8 +1806,8 @@
                   </svg>
                 </button>
                 <video class="modal-live-video" src="${escapeAttr(videoUrl)}" data-raw-url="${escapeAttr(videoUrl)}" ${posterAttr} autoplay loop muted playsinline webkit-playsinline preload="auto" style="opacity: 0; transition: opacity 0.4s ease; position: relative; z-index: 2;"></video>
-                <button class="modal-btn" style="z-index: 3;" data-url="${escapeAttr(videoUrl)}" data-type="live_photo">UNDUH LIVE PHOTO</button>
               </div>
+              <button class="modal-btn" style="z-index: 5;" data-url="${escapeAttr(videoUrl)}" data-type="live_photo">UNDUH LIVE PHOTO</button>
             `;
           };
 
@@ -1788,14 +1831,21 @@
           }
 
           gridHtml += `
-            <div style="grid-column: 1 / -1; display: flex; justify-content: center; margin-top: 14px;">
-              <button class="btn-zip-primary" data-zip-session-id="${escapeAttr(sessionId)}" style="padding: 12px 28px; font-size: 0.88rem; width: 100%; max-width: 380px;">
+            <div class="modal-bottom-actions">
+              <button class="btn-zip-primary" data-zip-session-id="${escapeAttr(sessionId)}" style="padding: 12px 28px; font-size: 0.88rem; width: 100%; max-width: 340px;">
                 <svg style="width: 18px; height: 18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
                 <span>UNDUH SESI INI LENGKAP (.ZIP)</span>
+              </button>
+              <button type="button" class="btn-copy-session" data-copy-session-id="${escapeAttr(sessionId)}">
+                <svg style="width: 17px; height: 17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>SALIN LINK SESI</span>
               </button>
             </div>
           `;
@@ -1810,6 +1860,34 @@
           if (zipBtn) {
             zipBtn.addEventListener('click', () => {
               downloadSingleSessionZip(zipBtn.dataset.zipSessionId, zipBtn);
+            });
+          }
+          const copySessionBtn = modalGrid.querySelector('[data-copy-session-id]');
+          if (copySessionBtn) {
+            copySessionBtn.addEventListener('click', async () => {
+              const sid = copySessionBtn.dataset.copySessionId || sessionId;
+              const viewPath = window.location.pathname.endsWith('.html') ? './view.html' : './view';
+              const shareUrl = new URL(`${viewPath}?id=${encodeURIComponent(sid)}`, window.location.href).href;
+              try {
+                await navigator.clipboard.writeText(shareUrl);
+              } catch (_) {
+                const ta = document.createElement('textarea');
+                ta.value = shareUrl;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+              }
+              const labelSpan = copySessionBtn.querySelector('span');
+              if (labelSpan) labelSpan.textContent = 'LINK TERSALIN!';
+              copySessionBtn.classList.add('copied');
+              setTimeout(() => {
+                if (labelSpan) labelSpan.textContent = 'SALIN LINK SESI';
+                copySessionBtn.classList.remove('copied');
+              }, 2000);
             });
           }
 
